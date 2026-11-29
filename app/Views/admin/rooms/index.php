@@ -17,6 +17,34 @@ $statusLabels = [
 <?php if (!empty($_SESSION['flash_success'])): ?><div class="alert-success"><?= $esc($_SESSION['flash_success']) ?></div><?php unset($_SESSION['flash_success']); endif; ?>
 <?php if (!empty($_SESSION['flash_error'])): ?><div class="alert-error"><?= $esc($_SESSION['flash_error']) ?></div><?php unset($_SESSION['flash_error']); endif; ?>
 
+<?php
+    $readyCount = count(array_filter($rooms, static fn($r): bool => ($r['display_status'] ?? '') === 'available'));
+    $busyCount = count(array_filter($rooms, static fn($r): bool => in_array($r['display_status'] ?? '', ['occupied', 'reserved', 'held'], true)));
+    $pausedCount = count(array_filter($rooms, static fn($r): bool => in_array($r['status'] ?? '', ['maintenance', 'inactive'], true)));
+?>
+<div class="stats-grid" style="margin-bottom: 20px;">
+    <div class="stat-card">
+        <div class="stat-top"><span>Phòng trống sẵn sàng</span></div>
+        <strong class="stat-value" style="color: var(--success);"><?= $readyCount ?> <small>phòng</small></strong>
+        <div class="stat-foot">Có thể nhận khách đặt ngay</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top"><span>Đang sử dụng / Giữ chỗ</span></div>
+        <strong class="stat-value"><?= $busyCount ?> <small>phòng</small></strong>
+        <div class="stat-foot">Đang gắn với đơn đặt phòng</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top"><span>Bảo trì / Ngừng bán</span></div>
+        <strong class="stat-value" style="color: var(--muted);"><?= $pausedCount ?> <small>phòng</small></strong>
+        <div class="stat-foot">Chuyển về Sẵn sàng để mở bán</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top"><span>Chỉnh theo hạng phòng</span></div>
+        <strong class="stat-value" style="font-size: 16px; line-height: 1.4;"><a href="<?= BASE_URL ?>/admin/room-types" style="text-decoration: underline;">Điều chỉnh nhanh số phòng trống →</a></strong>
+        <div class="stat-foot">Tăng/giảm hàng loạt theo hạng phòng</div>
+    </div>
+</div>
+
 <div class="panel booking-filter-panel">
     <form method="post" action="<?= BASE_URL ?>/admin/rooms" class="simple-filter">
         <input type="search" name="q" value="<?= $esc($filters['q']) ?>" placeholder="Tìm mã phòng, hạng phòng, ghi chú">

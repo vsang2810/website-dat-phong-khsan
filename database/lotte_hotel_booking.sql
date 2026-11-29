@@ -182,6 +182,7 @@ CREATE TABLE IF NOT EXISTS payments (
  paid_at DATETIME DEFAULT NULL,
  confirmed_by BIGINT UNSIGNED DEFAULT NULL,
  note TEXT,
+ proof_image VARCHAR(500) DEFAULT NULL,
  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
  INDEX idx_payment_booking (booking_id),
  FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE RESTRICT,

@@ -222,7 +222,7 @@
                     <div style="background: var(--primary-soft); padding: 14px; border-radius: var(--radius-sm); margin-bottom: 20px;">
                         <div class="booking-calc-row">
                             <span>Tình trạng phòng:</span>
-                            <strong style="color: var(--success);">
+                            <strong id="detailAvailabilityText" style="color: <?= $availableCount > 0 ? 'var(--success)' : 'var(--danger)' ?>;">
                                 <?= $availableCount > 0 ? "Còn {$availableCount} phòng trống" : "Hết phòng trong ngày chọn" ?>
                             </strong>
                         </div>
@@ -232,15 +232,9 @@
                         </div>
                     </div>
 
-                    <?php if ($availableCount > 0): ?>
-                        <button type="submit" class="btn btn-primary btn-block btn-lg" style="margin-bottom: 12px;">
-                            Tiến hành đặt phòng
-                        </button>
-                    <?php else: ?>
-                        <button type="button" class="btn btn-dark btn-block btn-lg" disabled style="margin-bottom: 12px; opacity: 0.6; cursor: not-allowed;">
-                            Hết phòng ngày này
-                        </button>
-                    <?php endif; ?>
+                    <button type="submit" id="detailBookBtn" class="btn btn-primary btn-block btn-lg" style="margin-bottom: 12px; <?= $availableCount > 0 ? '' : 'opacity: 0.6; cursor: not-allowed;' ?>" <?= $availableCount > 0 ? '' : 'disabled' ?>>
+                        <?= $availableCount > 0 ? 'Tiến hành đặt phòng' : 'Hết phòng ngày này' ?>
+                    </button>
 
                     <button type="button" class="btn btn-outline btn-block js-wishlist-btn <?= $isWishlisted ? 'active' : '' ?>" data-room-type-id="<?= (int)$room['id'] ?>">
                         <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
@@ -256,3 +250,47 @@
         </div>
     </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const checkInEl = document.getElementById('detailCheckIn');
+    const checkOutEl = document.getElementById('detailCheckOut');
+    const availText = document.getElementById('detailAvailabilityText');
+    const bookBtn = document.getElementById('detailBookBtn');
+    const roomTypeId = <?= (int)$room['id'] ?>;
+    if (!checkInEl || !checkOutEl || !availText || !bookBtn) return;
+
+    async function refreshDetailAvailability() {
+        if (checkInEl.value && checkOutEl.value && checkInEl.value >= checkOutEl.value) {
+            const next = new Date(checkInEl.value);
+            next.setDate(next.getDate() + 1);
+            checkOutEl.value = next.toISOString().split('T')[0];
+            checkOutEl.min = next.toISOString().split('T')[0];
+        }
+        try {
+            const url = `${window.BASE_URL || ''}/api/check-availability?room_type_id=${roomTypeId}&check_in=${encodeURIComponent(checkInEl.value)}&check_out=${encodeURIComponent(checkOutEl.value)}`;
+            const res = await fetch(url, { cache: 'no-store' });
+            const data = await res.json();
+            const avail = Number(data.available || 0);
+            if (avail > 0) {
+                availText.style.color = 'var(--success)';
+                availText.textContent = `Còn ${avail} phòng trống`;
+                bookBtn.disabled = false;
+                bookBtn.style.opacity = '';
+                bookBtn.style.cursor = '';
+                bookBtn.textContent = 'Tiến hành đặt phòng';
+            } else {
+                availText.style.color = 'var(--danger)';
+                availText.textContent = 'Hết phòng trong ngày chọn';
+                bookBtn.disabled = true;
+                bookBtn.style.opacity = '0.6';
+                bookBtn.style.cursor = 'not-allowed';
+                bookBtn.textContent = 'Hết phòng ngày này';
+            }
+        } catch (e) {}
+    }
+
+    checkInEl.addEventListener('change', refreshDetailAvailability);
+    checkOutEl.addEventListener('change', refreshDetailAvailability);
+});
+</script>

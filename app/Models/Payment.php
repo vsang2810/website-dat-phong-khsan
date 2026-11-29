@@ -23,7 +23,7 @@ final class Payment extends Model
         $pages = max(1, (int)ceil($total / $perPage));
         $page = min(max(1, $page), $pages);
         $offset = ($page - 1) * $perPage;
-        $sql = "SELECT p.*,b.booking_code,b.guest_name,b.guest_email,b.payment_status booking_payment_status,b.booking_status,b.total_amount booking_total
+        $sql = "SELECT p.*,b.booking_code,b.guest_name,b.guest_email,b.guest_phone,b.payment_status booking_payment_status,b.booking_status,b.total_amount booking_total
                 FROM payments p JOIN bookings b ON b.id=p.booking_id $clause
                 ORDER BY p.created_at DESC,p.id DESC LIMIT $perPage OFFSET $offset";
         $st = $this->db->prepare($sql);

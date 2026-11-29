@@ -21,6 +21,7 @@ $router->get('/booking', [ClientBookingController::class, 'index']);
 $router->post('/booking', [ClientBookingController::class, 'index']);
 $router->post('/booking/checkout', [ClientBookingController::class, 'store']);
 $router->get('/booking/pay', [ClientBookingController::class, 'pay']);
+$router->post('/booking/upload-proof', [ClientBookingController::class, 'uploadProof']);
 $router->get('/booking/success', [ClientBookingController::class, 'success']);
 $router->get('/booking/lookup', [ClientBookingController::class, 'lookup']);
 $router->post('/booking/lookup', [ClientBookingController::class, 'lookup']);
@@ -70,6 +71,7 @@ $router->post('/admin/room-types/store', [RoomTypeController::class, 'store']);
 $router->get('/admin/room-types/edit', [RoomTypeController::class, 'edit']);
 $router->post('/admin/room-types/update', [RoomTypeController::class, 'update']);
 $router->post('/admin/room-types/toggle', [RoomTypeController::class, 'toggle']);
+$router->post('/admin/room-types/adjust-availability', [RoomTypeController::class, 'adjustAvailability']);
 
 $router->get('/admin/rooms', [RoomController::class, 'index']);
 $router->post('/admin/rooms', [RoomController::class, 'index']);
@@ -90,6 +92,7 @@ $router->get('/admin/payments', [PaymentController::class, 'index']);
 $router->post('/admin/payments', [PaymentController::class, 'index']);
 $router->get('/admin/payments/show', [PaymentController::class, 'show']);
 $router->post('/admin/payments/confirm-hotel', [PaymentController::class, 'confirmHotelPayment']);
+$router->post('/admin/payments/confirm-online', [PaymentController::class, 'confirmOnlinePayment']);
 
 $router->get('/admin/promotions', [PromotionController::class, 'index']);
 $router->post('/admin/promotions', [PromotionController::class, 'index']);

@@ -48,4 +48,23 @@ final class PaymentController extends Controller
         }
         $this->redirect('/admin/payments');
     }
+
+    public function confirmOnlinePayment(): void
+    {
+        Auth::requireAdmin();
+        $bookingId = max(0, (int)($_POST['booking_id'] ?? 0));
+        $paymentId = max(0, (int)($_POST['payment_id'] ?? 0));
+        if (!Csrf::verify($_POST['_csrf'] ?? null)) {
+            $_SESSION['flash_error'] = 'Phiên làm việc không hợp lệ.';
+            $this->redirect($paymentId > 0 ? '/admin/payments/show?id=' . $paymentId : '/admin/payments');
+        }
+        try {
+            (new Booking())->updateWorkflow($bookingId, 'confirm_online', (int)(Auth::user()['id'] ?? 0));
+            $_SESSION['flash_success'] = 'Đã xác nhận nhận tiền cọc SePay và chuyển đơn sang Đã xác nhận.';
+        } catch (Throwable $e) {
+            $_SESSION['flash_error'] = $e instanceof RuntimeException ? $e->getMessage() : 'Không thể xác nhận thanh toán online.';
+            if (!$e instanceof RuntimeException) error_log($e->getMessage());
+        }
+        $this->redirect($paymentId > 0 ? '/admin/payments/show?id=' . $paymentId : '/admin/payments');
+    }
 }

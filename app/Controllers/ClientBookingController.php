@@ -89,7 +89,16 @@ final class ClientBookingController extends Controller
         $guestName = trim((string)($_POST['guest_name'] ?? ''));
         $guestEmail = trim((string)($_POST['guest_email'] ?? ''));
         $guestPhone = trim((string)($_POST['guest_phone'] ?? ''));
+        $checkInTime = trim((string)($_POST['check_in_time'] ?? ''));
+        $checkOutTime = trim((string)($_POST['check_out_time'] ?? ''));
         $specialRequest = trim((string)($_POST['special_request'] ?? ''));
+        if ($checkInTime !== '' || $checkOutTime !== '') {
+            $scheduleNote = 'Check-in dự kiến: ' . ($checkInTime !== '' ? $checkInTime : '14:00')
+                . ' | Check-out dự kiến: ' . ($checkOutTime !== '' ? $checkOutTime : '12:00');
+            $specialRequest = $specialRequest !== ''
+                ? ($scheduleNote . "\n" . $specialRequest)
+                : $scheduleNote;
+        }
         $paymentMethod = trim((string)($_POST['payment_method'] ?? 'pay_at_hotel'));
         $promotionCode = trim((string)($_POST['promotion_code'] ?? ''));
 
@@ -200,14 +209,119 @@ final class ClientBookingController extends Controller
             'store' => $sepay['store'] ?? 'LOTTE HOTEL HANOI',
         ], '', '&', PHP_QUERY_RFC3986);
 
+        $latestPayment = $booking['payments'][0] ?? null;
+
         $this->view('client/booking/pay', [
             'title' => 'Thanh toán cọc SePay - ' . $booking['booking_code'],
             'booking' => $booking,
+            'latestPayment' => $latestPayment,
             'sepay' => $sepay,
             'depositAmount' => $depositAmount,
             'qrUrl' => $qrUrl,
             'activeNav' => 'lookup',
         ], 'client');
+    }
+
+    public function uploadProof(): void
+    {
+        if (!Csrf::verify($_POST['_csrf'] ?? null)) {
+            $_SESSION['flash_error'] = 'Phiên làm việc đã hết hạn. Vui lòng thử lại.';
+            $this->redirect('/');
+        }
+
+        $code = trim((string)($_POST['booking_code'] ?? ''));
+        if ($code === '') {
+            $_SESSION['flash_error'] = 'Thiếu mã đơn đặt phòng.';
+            $this->redirect('/');
+        }
+
+        $booking = $this->bookingModel->findByCode($code);
+        if (!$booking) {
+            $_SESSION['flash_error'] = 'Không tìm thấy đơn đặt phòng.';
+            $this->redirect('/booking/lookup');
+        }
+
+        $redirectUrl = '/booking/pay?code=' . urlencode($booking['booking_code']);
+        if ($booking['payment_method'] !== 'online' || $booking['booking_status'] === 'cancelled') {
+            $_SESSION['flash_error'] = 'Đơn đặt phòng này không ở trạng thái hỗ trợ tải ảnh chuyển khoản.';
+            $this->redirect('/booking/lookup?code=' . urlencode($booking['booking_code']));
+        }
+
+        if (empty($_FILES['proof_image']) || !is_array($_FILES['proof_image'])) {
+            $_SESSION['flash_error'] = 'Vui lòng chọn ảnh xác nhận chuyển khoản.';
+            $this->redirect($redirectUrl);
+        }
+
+        $file = $_FILES['proof_image'];
+        $error = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($error !== UPLOAD_ERR_OK) {
+            $msg = $error === UPLOAD_ERR_NO_FILE
+                ? 'Vui lòng chọn tệp ảnh biên lai chuyển khoản.'
+                : 'Không thể tải tệp lên (mã lỗi ' . $error . '). Vui lòng thử lại.';
+            $_SESSION['flash_error'] = $msg;
+            $this->redirect($redirectUrl);
+        }
+
+        $size = (int)($file['size'] ?? 0);
+        if ($size <= 0 || $size > 5 * 1024 * 1024) {
+            $_SESSION['flash_error'] = 'Dung lượng ảnh biên lai tối đa 5MB.';
+            $this->redirect($redirectUrl);
+        }
+
+        $tmpPath = (string)($file['tmp_name'] ?? '');
+        if ($tmpPath === '' || !is_uploaded_file($tmpPath)) {
+            $_SESSION['flash_error'] = 'Tệp tải lên không hợp lệ.';
+            $this->redirect($redirectUrl);
+        }
+
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $mime = $finfo ? (string)finfo_file($finfo, $tmpPath) : '';
+        if ($finfo) {
+            finfo_close($finfo);
+        }
+
+        $mimeExtMap = [
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            'image/webp' => 'webp',
+        ];
+        if (!isset($mimeExtMap[$mime])) {
+            $_SESSION['flash_error'] = 'Chỉ chấp nhận ảnh định dạng JPG, PNG hoặc WEBP.';
+            $this->redirect($redirectUrl);
+        }
+
+        $ext = $mimeExtMap[$mime];
+        $uploadDir = BASE_PATH . '/public/uploads/payment-proofs';
+        if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
+            $_SESSION['flash_error'] = 'Không thể khởi tạo thư mục lưu ảnh biên lai.';
+            $this->redirect($redirectUrl);
+        }
+
+        $safeCode = preg_replace('/[^A-Z0-9_-]/', '', strtoupper($booking['booking_code']));
+        $filename = $safeCode . '_' . date('YmdHis') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+        $targetPath = $uploadDir . '/' . $filename;
+
+        if (!move_uploaded_file($tmpPath, $targetPath)) {
+            $_SESSION['flash_error'] = 'Lưu ảnh biên lai thất bại. Vui lòng thử lại.';
+            $this->redirect($redirectUrl);
+        }
+
+        $relativePath = 'uploads/payment-proofs/' . $filename;
+        $customerNote = trim((string)($_POST['customer_note'] ?? ''));
+
+        try {
+            $saved = $this->bookingModel->savePaymentProof($booking['booking_code'], $relativePath, $customerNote);
+            if ($saved) {
+                $_SESSION['flash_success'] = 'Đã tải lên ảnh xác nhận chuyển khoản thành công. Hệ thống vẫn tiếp tục tự động đối soát SePay và bộ phận kế toán có thể kiểm tra ngay.';
+            } else {
+                $_SESSION['flash_error'] = 'Không thể lưu thông tin ảnh biên lai cho đơn đặt phòng.';
+            }
+        } catch (Throwable $e) {
+            error_log('Upload payment proof error: ' . $e->getMessage());
+            $_SESSION['flash_error'] = 'Đã xảy ra lỗi khi lưu ảnh biên lai.';
+        }
+
+        $this->redirect($redirectUrl);
     }
 
     public function paymentStatus(): void
@@ -222,13 +336,15 @@ final class ClientBookingController extends Controller
             $this->json(['paid' => false, 'message' => 'Không tìm thấy đơn đặt phòng.'], 404);
         }
 
+        $sepay = require BASE_PATH . '/config/sepay.php';
+        $apiConfigured = trim((string)($sepay['api_token'] ?? '')) !== '';
+
         $isPaid = in_array($booking['payment_status'], ['partially_paid', 'paid'], true)
             || in_array($booking['booking_status'], ['confirmed', 'checked_in', 'completed'], true);
 
         // Optional active check via SePay User API when running locally without public webhook
         if (!$isPaid && $booking['booking_status'] === 'pending_payment' && $booking['payment_method'] === 'online') {
-            $sepay = require BASE_PATH . '/config/sepay.php';
-            if (!empty($sepay['api_token'])) {
+            if ($apiConfigured) {
                 $this->syncSepayTransactions($booking, $sepay);
                 $booking = $this->bookingModel->findByCode($code) ?? $booking;
                 $isPaid = in_array($booking['payment_status'], ['partially_paid', 'paid'], true)
@@ -240,6 +356,7 @@ final class ClientBookingController extends Controller
             'paid' => $isPaid,
             'booking_status' => $booking['booking_status'],
             'payment_status' => $booking['payment_status'],
+            'sepay_api_configured' => $apiConfigured,
             'redirect_url' => BASE_URL . '/booking/success?code=' . urlencode($booking['booking_code']),
         ]);
     }
@@ -311,14 +428,40 @@ final class ClientBookingController extends Controller
             . urlencode((string)$sepay['account_number'])
             . '&limit=20';
 
-        $ctx = stream_context_create([
-            'http' => [
-                'method' => 'GET',
-                'header' => "Authorization: Bearer {$token}\r\nAccept: application/json\r\n",
-                'timeout' => 5,
-            ],
-        ]);
-        $raw = @file_get_contents($url, false, $ctx);
+        $raw = false;
+        if (function_exists('curl_init')) {
+            $ch = curl_init($url);
+            if ($ch !== false) {
+                curl_setopt_array($ch, [
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_TIMEOUT => 8,
+                    CURLOPT_HTTPHEADER => [
+                        'Authorization: Bearer ' . $token,
+                        'Accept: application/json',
+                    ],
+                ]);
+                $resp = curl_exec($ch);
+                $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                $curlErr = curl_error($ch);
+                curl_close($ch);
+
+                if (is_string($resp) && $httpCode >= 200 && $httpCode < 300) {
+                    $raw = $resp;
+                } else {
+                    error_log('SePay API sync failed (HTTP ' . $httpCode . '): ' . $curlErr);
+                }
+            }
+        } else {
+            $ctx = stream_context_create([
+                'http' => [
+                    'method' => 'GET',
+                    'header' => "Authorization: Bearer {$token}\r\nAccept: application/json\r\n",
+                    'timeout' => 8,
+                ],
+            ]);
+            $raw = @file_get_contents($url, false, $ctx);
+        }
+
         if (!is_string($raw) || $raw === '') {
             return;
         }
@@ -330,14 +473,17 @@ final class ClientBookingController extends Controller
         }
 
         $bookingCode = strtoupper((string)$booking['booking_code']);
+        $normalizedCode = preg_replace('/[^A-Z0-9]/', '', $bookingCode) ?: $bookingCode;
         $expectedDeposit = (float)$booking['deposit_amount'] > 0
             ? (float)$booking['deposit_amount']
             : (float)$booking['total_amount'];
 
         foreach ($transactions as $tx) {
             $amountIn = (float)($tx['amount_in'] ?? 0);
-            $content = strtoupper((string)($tx['transaction_content'] ?? ''));
-            if ($amountIn + 1 >= $expectedDeposit && str_contains($content, $bookingCode)) {
+            $rawContent = strtoupper((string)($tx['transaction_content'] ?? ''));
+            $normalizedContent = preg_replace('/[^A-Z0-9]/', '', $rawContent) ?? '';
+            if ($amountIn + 1 >= $expectedDeposit
+                && (str_contains($rawContent, $bookingCode) || str_contains($normalizedContent, $normalizedCode))) {
                 $ref = trim((string)($tx['reference_number'] ?? $tx['id'] ?? ''));
                 $this->bookingModel->confirmSepayDepositByCode(
                     $bookingCode,

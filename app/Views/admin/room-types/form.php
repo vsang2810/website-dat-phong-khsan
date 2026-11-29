@@ -61,6 +61,12 @@
             </select>
         </label>
 
+        <label>
+            <span>Số lượng phòng trống (Sẵn sàng)</span>
+            <input type="number" min="0" max="100" name="available_rooms" value="<?= (int)($availableRoomCount ?? 1) ?>" placeholder="1">
+            <small style="display: block; color: var(--muted); margin-top: 4px; font-size: 12px;">Hệ thống tự động mở lại / thêm phòng hoặc tạm bảo trì phòng trống cho khớp số lượng này.</small>
+        </label>
+
         <div class="wide" style="border: 1px dashed var(--line); border-radius: 8px; padding: 18px; background: #fafafa; margin-bottom: 12px;">
             <span style="font-weight: 700; font-size: 13px; display: block; margin-bottom: 10px;">Hình ảnh đại diện (Thumbnail)</span>
             <div style="display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap;">

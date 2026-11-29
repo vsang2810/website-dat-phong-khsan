@@ -14,5 +14,5 @@ return [
     // Dán API Key Webhook cấu hình trên trang quản trị SePay (Authorization: Apikey <KEY>) nếu triển khai public HTTPS.
     'webhook_api_key' => '',
     // Tùy chọn: Dán SePay User API Token (my.sepay.vn -> API Access) để tự động đối soát giao dịch ngay trên localhost.
-    'api_token' => '',
+    'api_token' => 'AINWASZ1BUPPOL9X9K0IFJHB8KQEUROWFQGL2QRBL3EREC7CZ0ARC3DTIKYHHT6O',
 ];

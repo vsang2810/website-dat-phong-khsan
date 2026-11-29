@@ -40,6 +40,7 @@ final class RoomTypeController extends Controller
             'title' => 'Thêm hạng phòng mới',
             'activeMenu' => 'room-types',
             'roomType' => null,
+            'availableRoomCount' => 1,
             'hotel' => $hotel,
             'formAction' => BASE_URL . '/admin/room-types/store',
         ]);
@@ -63,6 +64,7 @@ final class RoomTypeController extends Controller
             'title' => 'Cập nhật hạng phòng',
             'activeMenu' => 'room-types',
             'roomType' => $roomType,
+            'availableRoomCount' => $this->roomTypeModel->getAvailableRoomCount($id),
             'hotel' => $hotel,
             'formAction' => BASE_URL . '/admin/room-types/update',
         ]);
@@ -136,6 +138,11 @@ final class RoomTypeController extends Controller
         try {
             $savedId = $this->roomTypeModel->save($data, $id);
 
+            if (isset($_POST['available_rooms']) && $_POST['available_rooms'] !== '') {
+                $targetAvailable = (int)$_POST['available_rooms'];
+                $this->roomTypeModel->adjustAvailableRooms($savedId, $targetAvailable);
+            }
+
             // Sync with room_images table
             if ($thumbnail !== '') {
                 $db = Database::connection();
@@ -154,8 +161,82 @@ final class RoomTypeController extends Controller
             $_SESSION['flash_success'] = $id ? 'Đã cập nhật hạng phòng thành công.' : 'Đã thêm hạng phòng mới thành công.';
         } catch (Throwable $e) {
             error_log($e->getMessage());
-            $_SESSION['flash_error'] = 'Không thể lưu hạng phòng. Vui lòng kiểm tra dữ liệu.';
+            $_SESSION['flash_error'] = $e instanceof RuntimeException
+                ? $e->getMessage()
+                : 'Không thể lưu hạng phòng. Vui lòng kiểm tra dữ liệu.';
         }
+        $this->redirect('/admin/room-types');
+    }
+
+    public function adjustAvailability(): void
+    {
+        Auth::requireAdmin();
+        if (!Csrf::verify($_POST['_csrf'] ?? null)) {
+            $_SESSION['flash_error'] = 'Phiên làm việc không hợp lệ.';
+            $this->redirect('/admin/room-types');
+        }
+
+        $bulk = $_POST['available_rooms'] ?? null;
+        if (is_array($bulk)) {
+            $updated = 0;
+            $errors = [];
+            foreach ($bulk as $rtIdRaw => $valRaw) {
+                $rtId = (int)$rtIdRaw;
+                if ($rtId <= 0 || $valRaw === '') {
+                    continue;
+                }
+                $targetAvailable = (int)$valRaw;
+                $currentAvailable = $this->roomTypeModel->getAvailableRoomCount($rtId);
+                if ($targetAvailable === $currentAvailable) {
+                    continue;
+                }
+                try {
+                    $this->roomTypeModel->adjustAvailableRooms($rtId, $targetAvailable);
+                    $updated++;
+                } catch (Throwable $e) {
+                    $errors[] = $e instanceof RuntimeException
+                        ? $e->getMessage()
+                        : 'Không thể cập nhật hạng phòng #' . $rtId . '.';
+                }
+            }
+
+            if ($errors) {
+                $_SESSION['flash_error'] = implode(' ', $errors);
+            }
+            if ($updated > 0) {
+                $_SESSION['flash_success'] = 'Đã đồng bộ lưu số phòng trống cho ' . $updated . ' hạng phòng.';
+            } elseif (!$errors) {
+                $_SESSION['flash_success'] = 'Số lượng phòng trống không có thay đổi.';
+            }
+            $this->redirect('/admin/room-types');
+        }
+
+        $id = max(0, (int)($_POST['id'] ?? 0));
+        $targetAvailable = (int)($_POST['available_rooms'] ?? -1);
+
+        try {
+            $res = $this->roomTypeModel->adjustAvailableRooms($id, $targetAvailable);
+            $parts = [];
+            if ($res['added'] > 0) {
+                $parts[] = 'thêm mới ' . $res['added'] . ' phòng';
+            }
+            if ($res['reactivated'] > 0) {
+                $parts[] = 'mở lại ' . $res['reactivated'] . ' phòng';
+            }
+            if ($res['paused'] > 0) {
+                $parts[] = 'tạm khóa ' . $res['paused'] . ' phòng';
+            }
+            $detail = $parts ? ' (' . implode(', ', $parts) . ')' : '';
+            $_SESSION['flash_success'] = 'Đã cập nhật số phòng trống thành ' . $res['available'] . ' phòng' . $detail . '.';
+        } catch (Throwable $e) {
+            $_SESSION['flash_error'] = $e instanceof RuntimeException
+                ? $e->getMessage()
+                : 'Không thể điều chỉnh số lượng phòng trống.';
+            if (!$e instanceof RuntimeException) {
+                error_log($e->getMessage());
+            }
+        }
+
         $this->redirect('/admin/room-types');
     }
 

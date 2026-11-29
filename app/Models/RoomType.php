@@ -251,4 +251,166 @@ final class RoomType extends Model
         ]);
         return $stmt->fetch() ?: null;
     }
+
+    public function getAvailableRoomCount(int $roomTypeId): int
+    {
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM rooms WHERE room_type_id = :id AND status = 'available'");
+        $stmt->execute(['id' => $roomTypeId]);
+        return (int)$stmt->fetchColumn();
+    }
+
+    /**
+     * Adjust the number of 'available' rooms for a room type safely inside a transaction.
+     * Reactivates paused rooms or creates new physical rooms when increasing;
+     * pauses unbooked available rooms ('maintenance') when decreasing.
+     */
+    public function adjustAvailableRooms(int $roomTypeId, int $targetAvailable): array
+    {
+        if ($targetAvailable < 0 || $targetAvailable > 100) {
+            throw new RuntimeException('Số lượng phòng trống phải nằm trong khoảng từ 0 đến 100.');
+        }
+
+        $ownTx = !$this->db->inTransaction();
+        if ($ownTx) {
+            $this->db->beginTransaction();
+        }
+
+        try {
+            $rtStmt = $this->db->prepare('SELECT id, name FROM room_types WHERE id = :id FOR UPDATE');
+            $rtStmt->execute(['id' => $roomTypeId]);
+            $roomType = $rtStmt->fetch();
+            if (!$roomType) {
+                throw new RuntimeException('Không tìm thấy hạng phòng.');
+            }
+
+            $roomsStmt = $this->db->prepare(
+                "SELECT r.id, r.room_number, r.floor_number, r.status,
+                        EXISTS(
+                            SELECT 1 FROM booking_rooms br
+                            INNER JOIN bookings b ON b.id = br.booking_id
+                            WHERE br.room_id = r.id
+                              AND b.booking_status IN " . self::BOOKING_BLOCK_STATUSES . "
+                              AND b.check_out > CURDATE()
+                        ) AS is_booked
+                 FROM rooms r
+                 WHERE r.room_type_id = :rtid
+                 ORDER BY r.id ASC
+                 FOR UPDATE"
+            );
+            $roomsStmt->execute(['rtid' => $roomTypeId]);
+            $allRooms = $roomsStmt->fetchAll();
+
+            $freeAvailable = [];
+            $bookedAvailableCount = 0;
+            $reusableRooms = [];
+            $defaultFloor = 1;
+
+            foreach ($allRooms as $r) {
+                if ($r['floor_number'] !== null && (int)$r['floor_number'] > 0) {
+                    $defaultFloor = (int)$r['floor_number'];
+                }
+                if ($r['status'] === 'available') {
+                    if ((int)$r['is_booked'] === 1) {
+                        $bookedAvailableCount++;
+                    } else {
+                        $freeAvailable[] = $r;
+                    }
+                } else {
+                    $reusableRooms[] = $r;
+                }
+            }
+
+            $currentAvailable = count($freeAvailable) + $bookedAvailableCount;
+            $reactivated = 0;
+            $added = 0;
+            $paused = 0;
+
+            if ($targetAvailable > $currentAvailable) {
+                $needed = $targetAvailable - $currentAvailable;
+
+                if ($reusableRooms) {
+                    $upd = $this->db->prepare("UPDATE rooms SET status = 'available' WHERE id = :id");
+                    foreach ($reusableRooms as $rr) {
+                        if ($needed <= 0) {
+                            break;
+                        }
+                        $upd->execute(['id' => (int)$rr['id']]);
+                        $reactivated++;
+                        $needed--;
+                    }
+                }
+
+                if ($needed > 0) {
+                    $prefix = 'R' . $roomTypeId . '-';
+                    $words = preg_split('/\s+/', trim((string)$roomType['name'])) ?: [];
+                    $initials = '';
+                    foreach ($words as $w) {
+                        $ch = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $w) ?? '');
+                        if ($ch !== '') {
+                            $initials .= $ch[0];
+                        }
+                    }
+                    if ($initials !== '') {
+                        $prefix = substr($initials, 0, 4) . $roomTypeId . '-';
+                    }
+
+                    $checkNum = $this->db->prepare('SELECT 1 FROM rooms WHERE room_number = :num LIMIT 1');
+                    $insRoom = $this->db->prepare(
+                        "INSERT INTO rooms (room_type_id, room_number, floor_number, status, note)
+                         VALUES (:rtid, :num, :floor, 'available', :note)"
+                    );
+
+                    $seq = 1;
+                    while ($needed > 0) {
+                        do {
+                            $candidate = $prefix . str_pad((string)$seq, 2, '0', STR_PAD_LEFT);
+                            $seq++;
+                            $checkNum->execute(['num' => $candidate]);
+                        } while ($checkNum->fetchColumn());
+
+                        $insRoom->execute([
+                            'rtid' => $roomTypeId,
+                            'num' => $candidate,
+                            'floor' => $defaultFloor,
+                            'note' => 'Tạo từ điều chỉnh phòng trống trong Admin',
+                        ]);
+                        $added++;
+                        $needed--;
+                    }
+                }
+            } elseif ($targetAvailable < $currentAvailable) {
+                $reduce = $currentAvailable - $targetAvailable;
+                if ($reduce > count($freeAvailable)) {
+                    throw new RuntimeException(
+                        'Không thể giảm xuống ' . $targetAvailable . ' phòng trống vì hiện có '
+                        . $bookedAvailableCount . ' phòng đang có đơn đặt.'
+                    );
+                }
+
+                // Pause newest/highest-ID unbooked available rooms first
+                $toPause = array_slice(array_reverse($freeAvailable), 0, $reduce);
+                $upd = $this->db->prepare("UPDATE rooms SET status = 'maintenance' WHERE id = :id");
+                foreach ($toPause as $pr) {
+                    $upd->execute(['id' => (int)$pr['id']]);
+                    $paused++;
+                }
+            }
+
+            if ($ownTx) {
+                $this->db->commit();
+            }
+
+            return [
+                'available' => $targetAvailable,
+                'reactivated' => $reactivated,
+                'added' => $added,
+                'paused' => $paused,
+            ];
+        } catch (Throwable $e) {
+            if ($ownTx && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
 }

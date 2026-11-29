@@ -284,9 +284,67 @@ function initBookingCalculator() {
     const guestsInput         = document.getElementById('bookingGuests');
     const childrenAges        = document.getElementById('childrenAges');
 
-    const checkInInput  = document.getElementById('bookingCheckIn');
-    const checkOutInput = document.getElementById('bookingCheckOut');
-    const basePrice     = parseFloat(basePriceEl ? basePriceEl.dataset.price : 0) || 0;
+    const checkInInput      = document.getElementById('bookingCheckIn');
+    const checkOutInput     = document.getElementById('bookingCheckOut');
+    const checkInTimeInput  = document.getElementById('bookingCheckInTime');
+    const checkOutTimeInput = document.getElementById('bookingCheckOutTime');
+    const summaryCheckInEl  = document.getElementById('summaryCheckIn');
+    const summaryCheckOutEl = document.getElementById('summaryCheckOut');
+    const availabilityBox   = document.getElementById('bookingAvailabilityBox');
+    const submitBtn         = document.getElementById('bookingSubmitBtn');
+    const basePrice         = parseFloat(basePriceEl ? basePriceEl.dataset.price : 0) || 0;
+
+    function formatDateVi(isoDate) {
+        if (!isoDate || !isoDate.includes('-')) return isoDate || '';
+        const [y, m, d] = isoDate.split('-');
+        return `${d}/${m}/${y}`;
+    }
+
+    function updateSummarySchedule() {
+        if (summaryCheckInEl && checkInInput) {
+            const t = checkInTimeInput ? checkInTimeInput.value : '14:00';
+            summaryCheckInEl.textContent = `${formatDateVi(checkInInput.value)} · ${t}`;
+        }
+        if (summaryCheckOutEl && checkOutInput) {
+            const t = checkOutTimeInput ? checkOutTimeInput.value : '12:00';
+            summaryCheckOutEl.textContent = `${formatDateVi(checkOutInput.value)} · ${t}`;
+        }
+    }
+
+    async function refreshBookingAvailability() {
+        if (!availabilityBox || !checkInInput || !checkOutInput) return;
+        const roomTypeId = availabilityBox.dataset.roomTypeId;
+        if (!roomTypeId || !checkInInput.value || !checkOutInput.value) return;
+
+        try {
+            const url = `${window.BASE_URL || ''}/api/check-availability?room_type_id=${encodeURIComponent(roomTypeId)}&check_in=${encodeURIComponent(checkInInput.value)}&check_out=${encodeURIComponent(checkOutInput.value)}`;
+            const res = await fetch(url, { cache: 'no-store' });
+            const data = await res.json();
+            const avail = Number(data.available || 0);
+
+            if (avail > 0) {
+                availabilityBox.style.background = 'var(--success-bg)';
+                availabilityBox.style.borderColor = '#bbf7d0';
+                availabilityBox.style.color = 'var(--success)';
+                availabilityBox.textContent = `Còn ${avail} phòng trống cho ngày nhận/trả phòng đã chọn.`;
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Xác nhận đặt phòng';
+                }
+            } else {
+                availabilityBox.style.background = 'var(--danger-bg)';
+                availabilityBox.style.borderColor = '#fecaca';
+                availabilityBox.style.color = 'var(--danger)';
+                availabilityBox.textContent = 'Hết phòng trống trong khoảng ngày này. Vui lòng chọn ngày Check-in / Check-out khác.';
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.textContent = 'Hết phòng ngày đã chọn';
+                }
+            }
+        } catch (err) {
+            // Keep existing state silently if network check fails
+        }
+    }
 
     let appliedDiscount = 0;
 
@@ -398,15 +456,26 @@ function initBookingCalculator() {
                 next.setDate(next.getDate() + 1);
                 checkOutInput.value = next.toISOString().split('T')[0];
                 checkOutInput.min   = next.toISOString().split('T')[0];
+            } else if (checkInInput.value) {
+                const next = new Date(checkInInput.value);
+                next.setDate(next.getDate() + 1);
+                checkOutInput.min = next.toISOString().split('T')[0];
             }
             clearAppliedVoucher('Ngày lưu trú đã thay đổi. Vui lòng áp dụng lại mã ưu đãi.');
+            updateSummarySchedule();
+            refreshBookingAvailability();
             recalculate();
         });
         checkOutInput.addEventListener('change', () => {
             clearAppliedVoucher('Ngày lưu trú đã thay đổi. Vui lòng áp dụng lại mã ưu đãi.');
+            updateSummarySchedule();
+            refreshBookingAvailability();
             recalculate();
         });
     }
+    checkInTimeInput?.addEventListener('change', updateSummarySchedule);
+    checkOutTimeInput?.addEventListener('change', updateSummarySchedule);
+    updateSummarySchedule();
 
     document.querySelectorAll('.js-service-check').forEach(cb => {
         cb.addEventListener('change', (e) => {

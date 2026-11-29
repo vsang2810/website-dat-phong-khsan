@@ -26,6 +26,7 @@
     $activeCategories = count(array_filter($roomTypes, fn($rt) => $rt['status'] === 'active'));
     $inactiveCategories = $totalCategories - $activeCategories;
     $totalRooms = array_sum(array_map(fn($rt) => (int)$rt['room_count'], $roomTypes));
+    $totalAvailableRooms = array_sum(array_map(fn($rt) => (int)$rt['available_room_count'], $roomTypes));
 ?>
 
 <!-- SUMMARY STATS -->
@@ -41,9 +42,9 @@
         <div class="stat-foot">Khách có thể đặt online</div>
     </div>
     <div class="stat-card">
-        <div class="stat-top"><span>Tạm ngừng bán</span></div>
-        <strong class="stat-value" style="color: var(--danger);"><?= $inactiveCategories ?> <small>hạng</small></strong>
-        <div class="stat-foot">Ẩn khỏi luồng đặt phòng</div>
+        <div class="stat-top"><span>Tổng phòng trống</span></div>
+        <strong class="stat-value" style="color: var(--success);"><?= $totalAvailableRooms ?> <small>phòng</small></strong>
+        <div class="stat-foot">Đang sẵn sàng cho khách đặt</div>
     </div>
     <div class="stat-card">
         <div class="stat-top"><span>Tổng phòng thực tế</span></div>
@@ -73,7 +74,15 @@
             <span class="eyebrow">Danh sách hạng phòng</span>
             <h2>Các hạng phòng đang quản lý</h2>
         </div>
-        <span class="subtle-tag"><?= count($roomTypes) ?> hạng phòng</span>
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <span class="subtle-tag"><?= count($roomTypes) ?> hạng phòng</span>
+            <?php if ($roomTypes): ?>
+                <form id="bulkAvailabilityForm" method="post" action="<?= BASE_URL ?>/admin/room-types/adjust-availability" style="margin: 0;">
+                    <input type="hidden" name="_csrf" value="<?= htmlspecialchars(Csrf::token(), ENT_QUOTES, 'UTF-8') ?>">
+                    <button type="submit" class="btn-primary">Lưu tất cả phòng trống</button>
+                </form>
+            <?php endif; ?>
+        </div>
     </div>
 
     <div class="table-wrap">
@@ -86,7 +95,7 @@
                     <th>Sức chứa</th>
                     <th>Loại giường</th>
                     <th style="text-align: right;">Giá niêm yết / đêm</th>
-                    <th style="text-align: center;">Phòng thực tế</th>
+                    <th>Chỉnh phòng trống</th>
                     <th>Trạng thái</th>
                     <th style="text-align: right;">Thao tác</th>
                 </tr>
@@ -111,10 +120,22 @@
                     <td class="amount" style="text-align: right; font-weight: 700; color: #8c7962; font-size: 13px;">
                         <?= number_format((float)$rt['base_price'], 0, ',', '.') ?> ₫
                     </td>
-                    <td style="text-align: center;">
-                        <a href="<?= BASE_URL ?>/admin/rooms?room_type_id=<?= (int)$rt['id'] ?>" class="subtle-tag" title="Xem danh sách phòng thực tế" style="font-weight: 700; display: inline-block;">
-                            <?= (int)$rt['room_count'] ?> phòng
-                        </a>
+                    <td>
+                        <input
+                            type="number"
+                            form="bulkAvailabilityForm"
+                            name="available_rooms[<?= (int)$rt['id'] ?>]"
+                            min="0"
+                            max="100"
+                            value="<?= (int)$rt['available_room_count'] ?>"
+                            aria-label="Số phòng trống của <?= htmlspecialchars($rt['name'], ENT_QUOTES, 'UTF-8') ?>"
+                            style="width: 72px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font-weight: 600; text-align: center; background: #fff;"
+                        >
+                        <small style="display: block; margin-top: 4px;">
+                            <a href="<?= BASE_URL ?>/admin/rooms?room_type_id=<?= (int)$rt['id'] ?>" style="color: var(--muted); text-decoration: underline;">
+                                Tổng <?= (int)$rt['room_count'] ?> phòng thực tế →
+                            </a>
+                        </small>
                     </td>
                     <td>
                         <span class="status <?= $rt['status'] === 'active' ? 'status-confirmed' : 'status-cancelled' ?>">

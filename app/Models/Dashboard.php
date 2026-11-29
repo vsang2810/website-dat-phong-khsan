@@ -19,9 +19,26 @@ class Dashboard extends Model
     {
         $limit = max(1, min($limit, 30));
         return $this->db->query(
-            "SELECT id, booking_code, guest_name, check_in, check_out, total_amount,
-                    booking_status, payment_status, payment_method
-             FROM bookings ORDER BY created_at DESC LIMIT {$limit}"
+            "SELECT b.id, b.booking_code, b.guest_name, b.guest_phone, b.guest_email, b.check_in, b.check_out, b.total_amount,
+                    b.booking_status, b.payment_status, b.payment_method,
+                    EXISTS(SELECT 1 FROM payments p WHERE p.booking_id = b.id AND p.proof_image IS NOT NULL AND p.proof_image <> '') AS has_proof
+             FROM bookings b ORDER BY b.created_at DESC LIMIT {$limit}"
+        )->fetchAll();
+    }
+
+    public function pendingProofPayments(int $limit = 6): array
+    {
+        $limit = max(1, min($limit, 20));
+        return $this->db->query(
+            "SELECT p.id, p.booking_id, p.transaction_code, p.amount, p.payment_method, p.payment_status,
+                    p.proof_image, p.note, p.created_at,
+                    b.booking_code, b.guest_name, b.guest_phone, b.guest_email, b.booking_status
+             FROM payments p
+             INNER JOIN bookings b ON b.id = p.booking_id
+             WHERE (p.proof_image IS NOT NULL AND p.proof_image <> '')
+                OR (p.payment_method = 'online' AND p.payment_status = 'pending')
+             ORDER BY (p.payment_status = 'pending') DESC, p.id DESC
+             LIMIT {$limit}"
         )->fetchAll();
     }
 

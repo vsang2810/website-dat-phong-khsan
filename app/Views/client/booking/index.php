@@ -59,12 +59,31 @@
 
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
                         <div class="form-group">
-                            <label class="form-label" for="bookingCheckIn">Ngày nhận phòng</label>
+                            <label class="form-label" for="bookingCheckIn">Ngày nhận phòng (Check-in)</label>
                             <input type="date" name="check_in" id="bookingCheckIn" class="form-control" value="<?= htmlspecialchars($checkIn) ?>" min="<?= date('Y-m-d') ?>" required>
                         </div>
                         <div class="form-group">
-                            <label class="form-label" for="bookingCheckOut">Ngày trả phòng</label>
+                            <label class="form-label" for="bookingCheckOut">Ngày trả phòng (Check-out)</label>
                             <input type="date" name="check_out" id="bookingCheckOut" class="form-control" value="<?= htmlspecialchars($checkOut) ?>" min="<?= date('Y-m-d', strtotime('+1 day')) ?>" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="bookingCheckInTime">Giờ nhận phòng dự kiến</label>
+                            <select name="check_in_time" id="bookingCheckInTime" class="form-select">
+                                <option value="14:00 (Tiêu chuẩn)" selected>Từ 14:00 (Tiêu chuẩn)</option>
+                                <option value="15:00">15:00</option>
+                                <option value="16:00">16:00</option>
+                                <option value="18:00">18:00</option>
+                                <option value="20:00">20:00</option>
+                                <option value="Sau 22:00 (Nhận muộn)">Sau 22:00 (Nhận muộn)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="bookingCheckOutTime">Giờ trả phòng dự kiến</label>
+                            <select name="check_out_time" id="bookingCheckOutTime" class="form-select">
+                                <option value="12:00 (Tiêu chuẩn)" selected>Trước 12:00 (Tiêu chuẩn)</option>
+                                <option value="10:00">10:00</option>
+                                <option value="11:00">11:00</option>
+                            </select>
                         </div>
                         <div class="form-group">
                             <label class="form-label" for="bookingAdults">Người lớn</label>
@@ -82,6 +101,11 @@
                                 <?php endfor; ?>
                             </select>
                         </div>
+                    </div>
+                    <div id="bookingAvailabilityBox" data-room-type-id="<?= (int)$room['id'] ?>" style="margin-top: 14px; padding: 10px 14px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 500; border: 1px solid <?= $availableCount > 0 ? '#bbf7d0' : '#fecaca' ?>; background: <?= $availableCount > 0 ? 'var(--success-bg)' : 'var(--danger-bg)' ?>; color: <?= $availableCount > 0 ? 'var(--success)' : 'var(--danger)' ?>;">
+                        <?= $availableCount > 0
+                            ? "Còn {$availableCount} phòng trống cho ngày nhận/trả phòng đã chọn."
+                            : 'Hết phòng trống trong khoảng ngày này. Vui lòng chọn ngày Check-in / Check-out khác.' ?>
                     </div>
                     <div id="childrenAges" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-top:14px;"></div>
                     <input type="hidden" name="total_guests" id="bookingGuests" value="<?= (int)$guests ?>">
@@ -261,6 +285,16 @@
                     </div>
 
                     <div class="booking-calc-row">
+                        <span>Nhận phòng (Check-in):</span>
+                        <strong id="summaryCheckIn" class="tabular-nums"><?= date('d/m/Y', strtotime($checkIn)) ?> · 14:00</strong>
+                    </div>
+
+                    <div class="booking-calc-row">
+                        <span>Trả phòng (Check-out):</span>
+                        <strong id="summaryCheckOut" class="tabular-nums"><?= date('d/m/Y', strtotime($checkOut)) ?> · 12:00</strong>
+                    </div>
+
+                    <div class="booking-calc-row">
                         <span>Thời gian lưu trú:</span>
                         <span><strong id="calcNights"><?= $nights ?></strong> đêm</span>
                     </div>
@@ -301,8 +335,8 @@
                         <div style="display:flex;align-items:center;gap:8px;"><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Hỗ trợ hủy phòng linh hoạt trước ngày nhận</span></div>
                     </div>
 
-                    <button type="submit" class="btn btn-primary btn-block btn-lg" style="height: 52px; font-size: 16px;">
-                        Xác nhận đặt phòng
+                    <button type="submit" id="bookingSubmitBtn" class="btn btn-primary btn-block btn-lg" style="height: 52px; font-size: 16px;" <?= $availableCount > 0 ? '' : 'disabled' ?>>
+                        <?= $availableCount > 0 ? 'Xác nhận đặt phòng' : 'Hết phòng ngày đã chọn' ?>
                     </button>
 
                     <div style="margin-top: 14px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: var(--text-light);">

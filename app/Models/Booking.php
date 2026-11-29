@@ -709,6 +709,65 @@ final class Booking extends Model
         }
     }
 
+    public function savePaymentProof(string $bookingCode, string $proofPath, string $customerNote = ''): bool
+    {
+        $this->db->beginTransaction();
+        try {
+            $st = $this->db->prepare('SELECT * FROM bookings WHERE booking_code = :code FOR UPDATE');
+            $st->execute(['code' => trim($bookingCode)]);
+            $b = $st->fetch();
+            if (!$b) {
+                $this->db->rollBack();
+                return false;
+            }
+
+            $payStmt = $this->db->prepare(
+                "SELECT id FROM payments WHERE booking_id = :id ORDER BY id DESC LIMIT 1"
+            );
+            $payStmt->execute(['id' => (int)$b['id']]);
+            $pid = $payStmt->fetchColumn();
+
+            $noteSuffix = $customerNote !== '' ? (' | Khách ghi chú: ' . $customerNote) : ' | Khách đã tải lên ảnh xác nhận thanh toán';
+            if ($pid) {
+                $this->db->prepare(
+                    "UPDATE payments
+                     SET proof_image = :proof,
+                         note = CONCAT(COALESCE(note, ''), :note_suffix)
+                     WHERE id = :pid"
+                )->execute([
+                    'proof' => $proofPath,
+                    'note_suffix' => $noteSuffix,
+                    'pid' => (int)$pid,
+                ]);
+            } else {
+                $amount = (float)$b['deposit_amount'] > 0 ? (float)$b['deposit_amount'] : (float)$b['total_amount'];
+                $this->db->prepare(
+                    "INSERT INTO payments (
+                        booking_id, transaction_code, payment_method, payment_type,
+                        amount, payment_status, payment_gateway, note, proof_image
+                     ) VALUES (
+                        :id, :txn, :method, 'deposit', :amount, 'pending', 'SePay · TPBank', :note, :proof
+                     )"
+                )->execute([
+                    'id' => (int)$b['id'],
+                    'txn' => 'SEPAY-' . $b['booking_code'],
+                    'method' => $b['payment_method'],
+                    'amount' => $amount,
+                    'note' => ltrim($noteSuffix, ' |'),
+                    'proof' => $proofPath,
+                ]);
+            }
+
+            $this->db->commit();
+            return true;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
     private function setStatus(int $id, string $status): void
     {
         $this->db->prepare('UPDATE bookings SET booking_status=:status WHERE id=:id')

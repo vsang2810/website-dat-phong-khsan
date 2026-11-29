@@ -95,6 +95,60 @@
                     </div>
                 </div>
             </div>
+
+            <!-- TẢI ẢNH XÁC NHẬN CHUYỂN KHOẢN -->
+            <?php $existingProof = !empty($latestPayment['proof_image']) ? (string)$latestPayment['proof_image'] : ''; ?>
+            <div style="margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--border-light);">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 16px;">
+                    <div>
+                        <div class="receipt-section-title" style="margin-bottom: 4px;">Tải ảnh thanh toán lên (Biên lai chuyển khoản)</div>
+                        <p style="margin: 0; font-size: 13px; color: var(--text-muted); line-height: 1.5;">
+                            Hệ thống tự động đối soát SePay sau vài giây. Nếu đã chuyển khoản nhưng cần bộ phận kế toán kiểm tra nhanh hoặc gặp sự cố đối soát, quý khách có thể tải ảnh chụp màn hình giao dịch tại đây.
+                        </p>
+                    </div>
+                    <?php if ($existingProof !== ''): ?>
+                        <span class="badge-pill badge-success" style="font-size: 12px;">Đã gửi ảnh biên lai</span>
+                    <?php endif; ?>
+                </div>
+
+                <div style="display: grid; grid-template-columns: <?= $existingProof !== '' ? 'minmax(220px, 280px) 1fr' : '1fr' ?>; gap: 24px; align-items: start;" class="contact-layout">
+                    <?php if ($existingProof !== ''): ?>
+                        <div style="background: var(--bg-main); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px;">
+                            <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px; font-weight: 500;">Ảnh biên lai đã tải lên</div>
+                            <a href="<?= asset_url($existingProof) ?>" target="_blank" rel="noopener" style="display: block; border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--border-light); background: #fff;">
+                                <img src="<?= asset_url($existingProof) ?>" alt="Ảnh biên lai thanh toán đơn <?= htmlspecialchars($booking['booking_code']) ?>" style="width: 100%; max-height: 260px; object-fit: contain; display: block;">
+                            </a>
+                            <div style="margin-top: 8px; font-size: 12px;">
+                                <a href="<?= asset_url($existingProof) ?>" target="_blank" rel="noopener" style="color: var(--primary); font-weight: 500;">Xem ảnh kích thước đầy đủ</a>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+
+                    <form action="<?= BASE_URL ?>/booking/upload-proof" method="post" enctype="multipart/form-data" style="background: var(--bg-main); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 20px;">
+                        <input type="hidden" name="_csrf" value="<?= htmlspecialchars(Csrf::token(), ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="booking_code" value="<?= htmlspecialchars($booking['booking_code']) ?>">
+
+                        <div class="form-group" style="margin-bottom: 14px;">
+                            <label class="form-label" for="proofImageInput">Chọn ảnh chụp màn hình giao dịch (JPG, PNG, WEBP, tối đa 5MB) *</label>
+                            <input type="file" id="proofImageInput" name="proof_image" accept="image/jpeg,image/png,image/webp" class="form-control" style="padding: 9px 12px; height: auto;" required>
+                        </div>
+
+                        <div id="proofPreviewWrap" style="display: none; margin-bottom: 14px; background: #fff; border: 1px solid var(--border-light); border-radius: var(--radius-sm); padding: 10px;">
+                            <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 6px;">Xem trước ảnh đã chọn:</div>
+                            <img id="proofPreviewImg" src="" alt="Xem trước ảnh biên lai" style="max-width: 240px; max-height: 180px; object-fit: contain; display: block; border-radius: 4px;">
+                        </div>
+
+                        <div class="form-group" style="margin-bottom: 16px;">
+                            <label class="form-label" for="customerNoteInput">Ghi chú thêm cho lễ tân / kế toán (không bắt buộc)</label>
+                            <input type="text" id="customerNoteInput" name="customer_note" class="form-control" maxlength="250" placeholder="Ví dụ: Đã chuyển từ TPBank lúc 21:45, nội dung <?= htmlspecialchars($booking['booking_code']) ?>">
+                        </div>
+
+                        <button type="submit" class="btn btn-outline">
+                            <?= $existingProof !== '' ? 'Cập nhật lại ảnh thanh toán' : 'Tải ảnh thanh toán lên' ?>
+                        </button>
+                    </form>
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -105,6 +159,26 @@ document.addEventListener('DOMContentLoaded', () => {
     const statusBox = document.getElementById('sepayStatusBox');
     const statusText = document.getElementById('sepayStatusText');
     const checkBtn = document.getElementById('checkSepayNowBtn');
+    const proofInput = document.getElementById('proofImageInput');
+    const proofPreviewWrap = document.getElementById('proofPreviewWrap');
+    const proofPreviewImg = document.getElementById('proofPreviewImg');
+
+    if (proofInput && proofPreviewWrap && proofPreviewImg) {
+        proofInput.addEventListener('change', () => {
+            const file = proofInput.files && proofInput.files[0];
+            if (!file) {
+                proofPreviewWrap.style.display = 'none';
+                proofPreviewImg.src = '';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                proofPreviewImg.src = String(e.target?.result || '');
+                proofPreviewWrap.style.display = 'block';
+            };
+            reader.readAsDataURL(file);
+        });
+    }
 
     document.querySelectorAll('.js-copy-btn').forEach(btn => {
         btn.addEventListener('click', async () => {
