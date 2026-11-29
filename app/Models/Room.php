@@ -22,6 +22,10 @@ final class Room extends Model
             $where[] = 'rt.id = :room_type_id';
             $params['room_type_id'] = (int)$filters['room_type_id'];
         }
+        if (($filters['floor_number'] ?? '') !== '' && ctype_digit((string)$filters['floor_number'])) {
+            $where[] = 'r.floor_number = :floor_number';
+            $params['floor_number'] = (int)$filters['floor_number'];
+        }
         if ($filters['base_status'] !== '' && in_array($filters['base_status'], ['available','maintenance','inactive'], true)) {
             $where[] = 'r.status = :base_status';
             $params['base_status'] = $filters['base_status'];

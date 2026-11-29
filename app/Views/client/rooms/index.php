@@ -52,10 +52,10 @@
             <div class="form-group">
                 <label class="form-label" for="filterFloor">Chọn tầng</label>
                 <select name="floor" id="filterFloor" class="form-select">
-                    <option value="">Tất cả tầng</option>
-                    <?php foreach (($floors ?? []) as $fl): ?>
-                        <option value="<?= (int)$fl ?>" <?= (($filters['floor'] ?? '') === (string)$fl) ? 'selected' : '' ?>>Tầng <?= (int)$fl ?></option>
-                    <?php endforeach; ?>
+                    <option value="">Tất cả tầng (1–23)</option>
+                    <?php for ($fl = 1; $fl <= 23; $fl++): ?>
+                        <option value="<?= $fl ?>" <?= (($filters['floor'] ?? '') === (string)$fl) ? 'selected' : '' ?>>Tầng <?= $fl ?></option>
+                    <?php endfor; ?>
                 </select>
             </div>
 

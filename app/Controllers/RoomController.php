@@ -10,6 +10,7 @@ final class RoomController extends Controller
             'q' => trim((string)$this->requestValue('q', '')),
             'hotel_id' => trim((string)$this->requestValue('hotel_id', '')),
             'room_type_id' => trim((string)$this->requestValue('room_type_id', '')),
+            'floor_number' => trim((string)$this->requestValue('floor_number', '')),
             'base_status' => (string)$this->requestValue('status', ''),
         ];
         if (!in_array($filters['base_status'], ['', 'available', 'maintenance', 'inactive'], true)) {

@@ -51,6 +51,9 @@ $statusLabels = [
         <select name="room_type_id"><option value="">Tất cả hạng phòng</option>
             <?php foreach ($roomTypes as $type): ?><option value="<?= (int)$type['id'] ?>" <?= $filters['room_type_id']===(string)$type['id']?'selected':'' ?>><?= $esc($type['name']) ?></option><?php endforeach; ?>
         </select>
+        <select name="floor_number"><option value="">Tất cả tầng (1–23)</option>
+            <?php for ($f = 1; $f <= 23; $f++): ?><option value="<?= $f ?>" <?= ($filters['floor_number'] ?? '') === (string)$f ? 'selected' : '' ?>>Tầng <?= $f ?></option><?php endfor; ?>
+        </select>
         <select name="status"><option value="">Mọi trạng thái quản lý</option>
             <option value="available" <?= $filters['base_status']==='available'?'selected':'' ?>>Sẵn sàng</option>
             <option value="maintenance" <?= $filters['base_status']==='maintenance'?'selected':'' ?>>Bảo trì</option>

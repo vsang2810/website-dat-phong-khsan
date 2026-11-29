@@ -9,7 +9,7 @@
     <div class="form-section-title"><h2>Thông tin nhận diện phòng</h2><p>Nhập mã phòng, tầng và loại phòng áp dụng</p></div>
     <div class="form-grid">
         <label><span>Mã phòng *</span><input required maxlength="20" name="room_number" value="<?= $v('room_number') ?>" placeholder="Ví dụ: 1205" pattern="[A-Za-z0-9-]{1,20}"><small class="field-hint">Chữ cái, chữ số hoặc dấu gạch ngang; không trùng mã phòng khác.</small></label>
-        <label><span>Tầng</span><input type="number" min="0" max="200" name="floor_number" value="<?= $v('floor_number') ?>" placeholder="Ví dụ: 12"></label>
+        <label><span>Tầng (1 – 23)</span><select name="floor_number"><option value="">Chọn tầng</option><?php $curFloor = (int)($room['floor_number'] ?? 0); for ($f = 1; $f <= 23; $f++): ?><option value="<?= $f ?>" <?= $curFloor === $f ? 'selected' : '' ?>>Tầng <?= $f ?></option><?php endfor; ?><?php if ($curFloor > 23): ?><option value="<?= $curFloor ?>" selected>Tầng <?= $curFloor ?></option><?php endif; ?></select></label>
         <label class="wide"><span>Hạng phòng *</span><select required name="room_type_id"><option value="">Chọn hạng phòng</option>
             <?php foreach ($roomTypes as $type): ?><option value="<?= (int)$type['id'] ?>" <?= (string)($room['room_type_id'] ?? '')===(string)$type['id']?'selected':'' ?>><?= htmlspecialchars($type['name'], ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?>
         </select></label>
