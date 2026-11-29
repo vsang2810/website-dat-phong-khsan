@@ -226,9 +226,25 @@
                                 <?= $availableCount > 0 ? "Còn {$availableCount} phòng trống" : "Hết phòng trong ngày chọn" ?>
                             </strong>
                         </div>
-                        <div class="booking-calc-row">
+                        <div class="booking-calc-row" id="detailGuaranteeRow" style="<?= $availableCount > 0 ? '' : 'display: none;' ?>">
                             <span>Đảm bảo giữ phòng:</span>
                             <span>Xác nhận tức thì</span>
+                        </div>
+                        <div id="detailPrebookBox" style="<?= $availableCount > 0 ? 'display: none;' : '' ?> margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); font-size: 13px;">
+                            <div style="color: var(--text-muted); margin-bottom: 8px;">Quý khách có thể đặt phòng trước cho ngày trống tiếp theo:</div>
+                            <?php if (!empty($nextAvailableDates)): ?>
+                                <button
+                                    type="button"
+                                    id="pickNextAvailBtn"
+                                    class="btn btn-outline btn-sm btn-block"
+                                    data-checkin="<?= htmlspecialchars($nextAvailableDates['check_in']) ?>"
+                                    data-checkout="<?= htmlspecialchars($nextAvailableDates['check_out']) ?>"
+                                >
+                                    Đặt trước ngày trống gần nhất (<?= date('d/m', strtotime($nextAvailableDates['check_in'])) ?> → <?= date('d/m', strtotime($nextAvailableDates['check_out'])) ?>)
+                                </button>
+                            <?php else: ?>
+                                <div style="color: var(--text-muted);">Vui lòng chọn ngày nhận/trả phòng khác ở phía trên.</div>
+                            <?php endif; ?>
                         </div>
                     </div>
 
@@ -256,6 +272,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const checkInEl = document.getElementById('detailCheckIn');
     const checkOutEl = document.getElementById('detailCheckOut');
     const availText = document.getElementById('detailAvailabilityText');
+    const guaranteeRow = document.getElementById('detailGuaranteeRow');
+    const prebookBox = document.getElementById('detailPrebookBox');
+    const pickNextBtn = document.getElementById('pickNextAvailBtn');
     const bookBtn = document.getElementById('detailBookBtn');
     const roomTypeId = <?= (int)$room['id'] ?>;
     if (!checkInEl || !checkOutEl || !availText || !bookBtn) return;
@@ -275,6 +294,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if (avail > 0) {
                 availText.style.color = 'var(--success)';
                 availText.textContent = `Còn ${avail} phòng trống`;
+                if (guaranteeRow) guaranteeRow.style.display = '';
+                if (prebookBox) prebookBox.style.display = 'none';
                 bookBtn.disabled = false;
                 bookBtn.style.opacity = '';
                 bookBtn.style.cursor = '';
@@ -282,12 +303,25 @@ document.addEventListener('DOMContentLoaded', () => {
             } else {
                 availText.style.color = 'var(--danger)';
                 availText.textContent = 'Hết phòng trong ngày chọn';
+                if (guaranteeRow) guaranteeRow.style.display = 'none';
+                if (prebookBox) prebookBox.style.display = '';
                 bookBtn.disabled = true;
                 bookBtn.style.opacity = '0.6';
                 bookBtn.style.cursor = 'not-allowed';
                 bookBtn.textContent = 'Hết phòng ngày này';
             }
         } catch (e) {}
+    }
+
+    if (pickNextBtn) {
+        pickNextBtn.addEventListener('click', () => {
+            if (pickNextBtn.dataset.checkin && pickNextBtn.dataset.checkout) {
+                checkInEl.value = pickNextBtn.dataset.checkin;
+                checkOutEl.value = pickNextBtn.dataset.checkout;
+                checkOutEl.min = pickNextBtn.dataset.checkout;
+                refreshDetailAvailability();
+            }
+        });
     }
 
     checkInEl.addEventListener('change', refreshDetailAvailability);

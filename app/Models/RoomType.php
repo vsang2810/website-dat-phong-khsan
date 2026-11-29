@@ -36,7 +36,16 @@ final class RoomType extends Model
         $sql .= ' ORDER BY rt.base_price ASC, rt.id ASC';
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
-        return $stmt->fetchAll();
+        $rows = $stmt->fetchAll();
+
+        $defaultCheckIn = date('Y-m-d', strtotime('+1 day'));
+        $defaultCheckOut = date('Y-m-d', strtotime('+2 days'));
+        foreach ($rows as &$row) {
+            $freeCount = $this->checkAvailableRoomsCount((int)$row['id'], $defaultCheckIn, $defaultCheckOut);
+            $row['free_available_count'] = $freeCount;
+            $row['booked_room_count'] = max(0, (int)$row['available_room_count'] - $freeCount);
+        }
+        return $rows;
     }
 
     public function find(int $id): ?array
@@ -163,6 +172,9 @@ final class RoomType extends Model
             } else {
                 $item['available_count'] = $this->checkAvailableRoomsCount((int)$item['id'], $defaultCheckIn, $defaultCheckOut);
             }
+            $item['next_available'] = $item['available_count'] === 0
+                ? $this->findNextAvailableDates((int)$item['id'], $hasDateFilter ? $checkIn : $defaultCheckIn)
+                : null;
         }
 
         return $results;
@@ -259,13 +271,33 @@ final class RoomType extends Model
 
     public function getAvailableRoomCount(int $roomTypeId): int
     {
-        $stmt = $this->db->prepare("SELECT COUNT(*) FROM rooms WHERE room_type_id = :id AND status = 'available'");
-        $stmt->execute(['id' => $roomTypeId]);
-        return (int)$stmt->fetchColumn();
+        return $this->checkAvailableRoomsCount(
+            $roomTypeId,
+            date('Y-m-d', strtotime('+1 day')),
+            date('Y-m-d', strtotime('+2 days'))
+        );
+    }
+
+    public function findNextAvailableDates(int $roomTypeId, string $fromDate = '', int $nights = 1, int $maxLookaheadDays = 30): ?array
+    {
+        $nights = max(1, $nights);
+        $start = $fromDate !== '' ? strtotime($fromDate) : strtotime('+1 day');
+        if ($start === false) {
+            $start = strtotime('+1 day');
+        }
+
+        for ($i = 0; $i <= $maxLookaheadDays; $i++) {
+            $ci = date('Y-m-d', strtotime("+{$i} days", $start));
+            $co = date('Y-m-d', strtotime("+{$nights} days", strtotime($ci)));
+            if ($this->checkAvailableRoomsCount($roomTypeId, $ci, $co) > 0) {
+                return ['check_in' => $ci, 'check_out' => $co];
+            }
+        }
+        return null;
     }
 
     /**
-     * Adjust the number of 'available' rooms for a room type safely inside a transaction.
+     * Adjust the number of unbooked 'available' rooms for a room type safely inside a transaction.
      * Reactivates paused rooms or creates new physical rooms when increasing;
      * pauses unbooked available rooms ('maintenance') when decreasing.
      */
@@ -306,7 +338,6 @@ final class RoomType extends Model
             $allRooms = $roomsStmt->fetchAll();
 
             $freeAvailable = [];
-            $bookedAvailableCount = 0;
             $reusableRooms = [];
             $defaultFloor = 1;
 
@@ -315,9 +346,7 @@ final class RoomType extends Model
                     $defaultFloor = (int)$r['floor_number'];
                 }
                 if ($r['status'] === 'available') {
-                    if ((int)$r['is_booked'] === 1) {
-                        $bookedAvailableCount++;
-                    } else {
+                    if ((int)$r['is_booked'] === 0) {
                         $freeAvailable[] = $r;
                     }
                 } else {
@@ -325,7 +354,7 @@ final class RoomType extends Model
                 }
             }
 
-            $currentAvailable = count($freeAvailable) + $bookedAvailableCount;
+            $currentAvailable = count($freeAvailable);
             $reactivated = 0;
             $added = 0;
             $paused = 0;
@@ -385,14 +414,6 @@ final class RoomType extends Model
                 }
             } elseif ($targetAvailable < $currentAvailable) {
                 $reduce = $currentAvailable - $targetAvailable;
-                if ($reduce > count($freeAvailable)) {
-                    throw new RuntimeException(
-                        'Không thể giảm xuống ' . $targetAvailable . ' phòng trống vì hiện có '
-                        . $bookedAvailableCount . ' phòng đang có đơn đặt.'
-                    );
-                }
-
-                // Pause newest/highest-ID unbooked available rooms first
                 $toPause = array_slice(array_reverse($freeAvailable), 0, $reduce);
                 $upd = $this->db->prepare("UPDATE rooms SET status = 'maintenance' WHERE id = :id");
                 foreach ($toPause as $pr) {

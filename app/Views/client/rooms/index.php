@@ -143,6 +143,10 @@
                                 <a href="<?= BASE_URL ?>/booking?room_type_id=<?= (int)$room['id'] ?>&check_in=<?= urlencode($filters['check_in'] ?? '') ?>&check_out=<?= urlencode($filters['check_out'] ?? '') ?>&guests=<?= urlencode($filters['guests'] ?? '') ?>" class="btn btn-primary btn-block">
                                     Đặt ngay
                                 </a>
+                            <?php elseif (!empty($room['next_available'])): ?>
+                                <a href="<?= BASE_URL ?>/booking?room_type_id=<?= (int)$room['id'] ?>&check_in=<?= urlencode($room['next_available']['check_in']) ?>&check_out=<?= urlencode($room['next_available']['check_out']) ?>&guests=<?= urlencode($filters['guests'] ?? '') ?>" class="btn btn-outline btn-block">
+                                    Đặt trước (<?= date('d/m', strtotime($room['next_available']['check_in'])) ?>)
+                                </a>
                             <?php else: ?>
                                 <button type="button" class="btn btn-dark btn-block" disabled style="opacity: 0.6; cursor: not-allowed;">
                                     Hết phòng

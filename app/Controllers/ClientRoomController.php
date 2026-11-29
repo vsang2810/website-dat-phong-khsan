@@ -91,6 +91,9 @@ final class ClientRoomController extends Controller
         $guests = min($guests, max(1, (int)$room['max_guests']));
 
         $availableCount = $this->roomTypeModel->checkAvailableRoomsCount($id, $checkIn, $checkOut);
+        $nextAvailableDates = $availableCount === 0
+            ? $this->roomTypeModel->findNextAvailableDates($id, $checkIn)
+            : null;
         $reviews = $this->reviewModel->getByRoomType($id);
         $similarRooms = $this->roomTypeModel->getFeatured(3);
 
@@ -104,6 +107,7 @@ final class ClientRoomController extends Controller
             'checkOut' => $checkOut,
             'guests' => $guests,
             'availableCount' => $availableCount,
+            'nextAvailableDates' => $nextAvailableDates,
             'reviews' => $reviews,
             'similarRooms' => $similarRooms,
             'isWishlisted' => $isWishlisted,

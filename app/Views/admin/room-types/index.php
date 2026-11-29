@@ -26,7 +26,7 @@
     $activeCategories = count(array_filter($roomTypes, fn($rt) => $rt['status'] === 'active'));
     $inactiveCategories = $totalCategories - $activeCategories;
     $totalRooms = array_sum(array_map(fn($rt) => (int)$rt['room_count'], $roomTypes));
-    $totalAvailableRooms = array_sum(array_map(fn($rt) => (int)$rt['available_room_count'], $roomTypes));
+    $totalAvailableRooms = array_sum(array_map(fn($rt) => (int)($rt['free_available_count'] ?? $rt['available_room_count']), $roomTypes));
 ?>
 
 <!-- SUMMARY STATS -->
@@ -121,19 +121,22 @@
                         <?= number_format((float)$rt['base_price'], 0, ',', '.') ?> ₫
                     </td>
                     <td>
+                        <?php $freeAvail = (int)($rt['free_available_count'] ?? $rt['available_room_count']); ?>
+                        <?php $bookedCnt = (int)($rt['booked_room_count'] ?? 0); ?>
                         <input
                             type="number"
                             form="bulkAvailabilityForm"
                             name="available_rooms[<?= (int)$rt['id'] ?>]"
                             min="0"
                             max="100"
-                            value="<?= (int)$rt['available_room_count'] ?>"
+                            value="<?= $freeAvail ?>"
                             aria-label="Số phòng trống của <?= htmlspecialchars($rt['name'], ENT_QUOTES, 'UTF-8') ?>"
                             style="width: 72px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font-weight: 600; text-align: center; background: #fff;"
                         >
-                        <small style="display: block; margin-top: 4px;">
+                        <small style="display: block; margin-top: 4px; color: var(--muted);">
+                            <?php if ($bookedCnt > 0): ?><?= $bookedCnt ?> đang có đơn · <?php endif; ?>
                             <a href="<?= BASE_URL ?>/admin/rooms?room_type_id=<?= (int)$rt['id'] ?>" style="color: var(--muted); text-decoration: underline;">
-                                Tổng <?= (int)$rt['room_count'] ?> phòng thực tế →
+                                Tổng <?= (int)$rt['room_count'] ?> phòng →
                             </a>
                         </small>
                     </td>
