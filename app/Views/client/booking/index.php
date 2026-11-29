@@ -67,22 +67,24 @@
                             <input type="date" name="check_out" id="bookingCheckOut" class="form-control" value="<?= htmlspecialchars($checkOut) ?>" min="<?= date('Y-m-d', strtotime('+1 day')) ?>" required>
                         </div>
                         <div class="form-group">
-                            <label class="form-label" for="bookingCheckInTime">Giờ nhận phòng dự kiến</label>
+                            <label class="form-label" for="bookingCheckInTime">Giờ nhận phòng dự kiến (Check-in)</label>
                             <select name="check_in_time" id="bookingCheckInTime" class="form-select">
-                                <option value="14:00 (Tiêu chuẩn)" selected>Từ 14:00 (Tiêu chuẩn)</option>
+                                <option value="Từ 14:00 (Tiêu chuẩn)" selected>Từ 14:00 (Giờ tiêu chuẩn)</option>
                                 <option value="15:00">15:00</option>
                                 <option value="16:00">16:00</option>
                                 <option value="18:00">18:00</option>
                                 <option value="20:00">20:00</option>
-                                <option value="Sau 22:00 (Nhận muộn)">Sau 22:00 (Nhận muộn)</option>
+                                <option value="Sau 22:00 (Nhận muộn)">Sau 22:00 (Nhận phòng muộn)</option>
+                                <option value="10:00 – 13:00 (Nhận sớm)">Nhận sớm 10:00 – 13:00 (Tùy tình trạng phòng)</option>
                             </select>
                         </div>
                         <div class="form-group">
-                            <label class="form-label" for="bookingCheckOutTime">Giờ trả phòng dự kiến</label>
+                            <label class="form-label" for="bookingCheckOutTime">Giờ trả phòng dự kiến (Check-out)</label>
                             <select name="check_out_time" id="bookingCheckOutTime" class="form-select">
-                                <option value="12:00 (Tiêu chuẩn)" selected>Trước 12:00 (Tiêu chuẩn)</option>
+                                <option value="Trước 12:00 (Tiêu chuẩn)" selected>Trước 12:00 (Giờ tiêu chuẩn)</option>
                                 <option value="10:00">10:00</option>
                                 <option value="11:00">11:00</option>
+                                <option value="14:00 (Trả muộn)">Trả phòng muộn 14:00 (Tùy tình trạng phòng)</option>
                             </select>
                         </div>
                         <div class="form-group">
@@ -109,7 +111,9 @@
                     </div>
                     <div id="childrenAges" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-top:14px;"></div>
                     <input type="hidden" name="total_guests" id="bookingGuests" value="<?= (int)$guests ?>">
-                    <p style="font-size:12px;color:var(--text-muted);margin:10px 0 0;">Từ 12 tuổi được tính là người lớn. Tổng số người không vượt quá <?= (int)$room['max_guests'] ?> khách/phòng.</p>
+                    <p style="font-size:12px;color:var(--text-muted);margin:10px 0 0; line-height: 1.5;">
+                        <strong>Tiêu chuẩn khách sạn:</strong> Nhận phòng từ <strong>14:00</strong> và trả phòng trước <strong>12:00</strong> trưa hôm sau (tính 1 đêm). Từ 12 tuổi được tính là người lớn; tổng số người không vượt quá <?= (int)$room['max_guests'] ?> khách/phòng.
+                    </p>
                 </div>
 
                 <!-- 2. EXTRA SERVICES -->
@@ -286,12 +290,12 @@
 
                     <div class="booking-calc-row">
                         <span>Nhận phòng (Check-in):</span>
-                        <strong id="summaryCheckIn" class="tabular-nums"><?= date('d/m/Y', strtotime($checkIn)) ?> · 14:00</strong>
+                        <strong id="summaryCheckIn" class="tabular-nums"><?= date('d/m/Y', strtotime($checkIn)) ?> · Từ 14:00 (Tiêu chuẩn)</strong>
                     </div>
 
                     <div class="booking-calc-row">
                         <span>Trả phòng (Check-out):</span>
-                        <strong id="summaryCheckOut" class="tabular-nums"><?= date('d/m/Y', strtotime($checkOut)) ?> · 12:00</strong>
+                        <strong id="summaryCheckOut" class="tabular-nums"><?= date('d/m/Y', strtotime($checkOut)) ?> · Trước 12:00 (Tiêu chuẩn)</strong>
                     </div>
 
                     <div class="booking-calc-row">

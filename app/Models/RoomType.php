@@ -90,8 +90,11 @@ final class RoomType extends Model
         $stmt->execute();
         $roomTypes = $stmt->fetchAll();
 
+        $defaultCheckIn = date('Y-m-d', strtotime('+1 day'));
+        $defaultCheckOut = date('Y-m-d', strtotime('+2 days'));
         foreach ($roomTypes as &$rt) {
             $rt['amenities'] = $this->getAmenities((int)$rt['id']);
+            $rt['available_count'] = $this->checkAvailableRoomsCount((int)$rt['id'], $defaultCheckIn, $defaultCheckOut);
         }
         return $roomTypes;
     }
@@ -150,13 +153,15 @@ final class RoomType extends Model
         $checkIn = $filters['check_in'] ?? null;
         $checkOut = $filters['check_out'] ?? null;
         $hasDateFilter = !empty($checkIn) && !empty($checkOut);
+        $defaultCheckIn = date('Y-m-d', strtotime('+1 day'));
+        $defaultCheckOut = date('Y-m-d', strtotime('+2 days'));
 
         foreach ($results as &$item) {
             $item['amenities'] = $this->getAmenities((int)$item['id']);
             if ($hasDateFilter) {
                 $item['available_count'] = $this->checkAvailableRoomsCount((int)$item['id'], $checkIn, $checkOut);
             } else {
-                $item['available_count'] = (int)$item['total_rooms'];
+                $item['available_count'] = $this->checkAvailableRoomsCount((int)$item['id'], $defaultCheckIn, $defaultCheckOut);
             }
         }
 
