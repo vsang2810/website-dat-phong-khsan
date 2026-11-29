@@ -325,14 +325,17 @@ function initBookingCalculator() {
             const floorSelect = document.getElementById('bookingFloor');
             if (floorSelect && Array.isArray(data.floors)) {
                 const prevVal = floorSelect.value;
+                const floorMap = new Map();
+                data.floors.forEach(fl => floorMap.set(Number(fl.floor_number), Number(fl.available_count)));
                 floorSelect.innerHTML = '<option value="">Bất kỳ tầng nào (Khách sạn sắp xếp phòng phù hợp nhất)</option>';
-                data.floors.forEach(fl => {
+                for (let f = 1; f <= 23; f += 1) {
                     const opt = document.createElement('option');
-                    opt.value = String(fl.floor_number);
-                    opt.textContent = `Tầng ${fl.floor_number} (Còn ${fl.available_count} phòng trống)`;
+                    opt.value = String(f);
+                    const cnt = floorMap.get(f);
+                    opt.textContent = cnt ? `Tầng ${f} (Còn ${cnt} phòng trống)` : `Tầng ${f}`;
                     if (opt.value === prevVal) opt.selected = true;
                     floorSelect.appendChild(opt);
-                });
+                }
             }
 
             if (avail > 0) {

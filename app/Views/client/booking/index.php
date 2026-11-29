@@ -104,14 +104,20 @@
                             </select>
                         </div>
                         <div class="form-group" style="grid-column: 1 / -1;">
-                            <label class="form-label" for="bookingFloor">Chọn tầng ưu tiên</label>
+                            <label class="form-label" for="bookingFloor">Chọn tầng ưu tiên (Tầng 1 – 23)</label>
+                            <?php
+                                $floorCountMap = [];
+                                foreach (($availableFloors ?? []) as $fl) {
+                                    $floorCountMap[(int)$fl['floor_number']] = (int)$fl['available_count'];
+                                }
+                            ?>
                             <select name="preferred_floor" id="bookingFloor" class="form-select">
                                 <option value="">Bất kỳ tầng nào (Khách sạn sắp xếp phòng phù hợp nhất)</option>
-                                <?php foreach (($availableFloors ?? []) as $fl): ?>
-                                    <option value="<?= (int)$fl['floor_number'] ?>">
-                                        Tầng <?= (int)$fl['floor_number'] ?> (Còn <?= (int)$fl['available_count'] ?> phòng trống)
+                                <?php for ($f = 1; $f <= 23; $f++): ?>
+                                    <option value="<?= $f ?>">
+                                        Tầng <?= $f ?><?= isset($floorCountMap[$f]) ? ' (Còn ' . $floorCountMap[$f] . ' phòng trống)' : '' ?>
                                     </option>
-                                <?php endforeach; ?>
+                                <?php endfor; ?>
                             </select>
                         </div>
                     </div>
