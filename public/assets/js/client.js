@@ -320,7 +320,7 @@ function initBookingCalculator() {
             const url = `${window.BASE_URL || ''}/api/check-availability?room_type_id=${encodeURIComponent(roomTypeId)}&check_in=${encodeURIComponent(checkInInput.value)}&check_out=${encodeURIComponent(checkOutInput.value)}`;
             const res = await fetch(url, { cache: 'no-store' });
             const data = await res.json();
-            const avail = Number(data.available || 0);
+            const avail = Number(data.available_count ?? data.available ?? 0);
 
             if (avail > 0) {
                 availabilityBox.style.background = 'var(--success-bg)';

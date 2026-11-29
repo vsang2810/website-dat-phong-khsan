@@ -131,10 +131,15 @@ final class ClientRoomController extends Controller
         }
 
         $count = $this->roomTypeModel->checkAvailableRoomsCount($roomTypeId, $checkIn, $checkOut);
+        $nextAvailable = $count === 0
+            ? $this->roomTypeModel->findNextAvailableDates($roomTypeId, $checkIn)
+            : null;
         $this->json([
             'success' => true,
+            'available' => $count,
             'available_count' => $count,
             'is_available' => $count > 0,
+            'next_available' => $nextAvailable,
         ]);
     }
 

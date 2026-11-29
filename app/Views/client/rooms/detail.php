@@ -290,7 +290,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const url = `${window.BASE_URL || ''}/api/check-availability?room_type_id=${roomTypeId}&check_in=${encodeURIComponent(checkInEl.value)}&check_out=${encodeURIComponent(checkOutEl.value)}`;
             const res = await fetch(url, { cache: 'no-store' });
             const data = await res.json();
-            const avail = Number(data.available || 0);
+            const avail = Number(data.available_count ?? data.available ?? 0);
             if (avail > 0) {
                 availText.style.color = 'var(--success)';
                 availText.textContent = `Còn ${avail} phòng trống`;
@@ -305,6 +305,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 availText.textContent = 'Hết phòng trong ngày chọn';
                 if (guaranteeRow) guaranteeRow.style.display = 'none';
                 if (prebookBox) prebookBox.style.display = '';
+                if (pickNextBtn && data.next_available && data.next_available.check_in && data.next_available.check_out) {
+                    pickNextBtn.dataset.checkin = data.next_available.check_in;
+                    pickNextBtn.dataset.checkout = data.next_available.check_out;
+                    const ci = data.next_available.check_in.split('-').reverse().slice(0, 2).join('/');
+                    const co = data.next_available.check_out.split('-').reverse().slice(0, 2).join('/');
+                    pickNextBtn.textContent = `Đặt trước ngày trống gần nhất (${ci} → ${co})`;
+                }
                 bookBtn.disabled = true;
                 bookBtn.style.opacity = '0.6';
                 bookBtn.style.cursor = 'not-allowed';
