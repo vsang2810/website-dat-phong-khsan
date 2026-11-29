@@ -1,5 +1,5 @@
 <?php $v = static fn(string $key, string $default = ''): string => htmlspecialchars((string)($hotel[$key] ?? $default), ENT_QUOTES, 'UTF-8'); ?>
-<div class="page-heading"><div><span class="eyebrow">HOTEL INFORMATION</span><h1><?= $hotel ? 'Cập nhật khách sạn' : 'Thêm khách sạn mới' ?></h1><p class="muted">Nhập thông tin cơ sở lưu trú. Các trường có dấu * là bắt buộc.</p></div><a class="btn-reset back-link" href="<?= BASE_URL ?>/admin/hotels">← Quay lại</a></div>
+<div class="page-heading"><div><span class="eyebrow">Thông tin khách sạn</span><h1><?= $hotel ? 'Cập nhật khách sạn' : 'Thêm khách sạn mới' ?></h1><p class="muted">Nhập thông tin cơ sở lưu trú. Các trường có dấu * là bắt buộc.</p></div><a class="btn-reset back-link" href="<?= BASE_URL ?>/admin/hotels">← Quay lại</a></div>
 <?php if (!empty($_SESSION['flash_error'])): ?><div class="alert-error"><?= htmlspecialchars($_SESSION['flash_error'], ENT_QUOTES, 'UTF-8') ?></div><?php unset($_SESSION['flash_error']); endif; ?>
 <form class="panel management-form" method="post" action="<?= htmlspecialchars($formAction, ENT_QUOTES, 'UTF-8') ?>">
     <input type="hidden" name="_csrf" value="<?= htmlspecialchars(Csrf::token(), ENT_QUOTES, 'UTF-8') ?>">

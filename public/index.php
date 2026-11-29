@@ -1,8 +1,22 @@
 <?php
 declare(strict_types=1);
 
+if (PHP_SAPI === 'cli-server') {
+    $requestPath = rawurldecode(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/');
+    $publicRoot = realpath(__DIR__);
+    $publicFile = $publicRoot !== false ? realpath($publicRoot . $requestPath) : false;
+    if ($requestPath !== '/' && $publicFile !== false && $publicRoot !== false
+        && str_starts_with($publicFile, $publicRoot . DIRECTORY_SEPARATOR)
+        && is_file($publicFile)
+        && pathinfo($publicFile, PATHINFO_EXTENSION) !== 'php') {
+        return false;
+    }
+}
+
 define('BASE_PATH', dirname(__DIR__));
-$scriptDir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
+$scriptDir = PHP_SAPI === 'cli-server'
+    ? ''
+    : str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
 define('BASE_URL', ($scriptDir === '/' || $scriptDir === '.') ? '' : rtrim($scriptDir, '/'));
 
 function asset_url(?string $path, string $default = 'assets/images/hotel-banner.png'): string

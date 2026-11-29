@@ -19,7 +19,7 @@ class Dashboard extends Model
     {
         $limit = max(1, min($limit, 30));
         return $this->db->query(
-            "SELECT booking_code, guest_name, check_in, check_out, total_amount,
+            "SELECT id, booking_code, guest_name, check_in, check_out, total_amount,
                     booking_status, payment_status, payment_method
              FROM bookings ORDER BY created_at DESC LIMIT {$limit}"
         )->fetchAll();

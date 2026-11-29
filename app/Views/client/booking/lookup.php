@@ -45,6 +45,8 @@
                 <div>
                     <?php if ($booking['booking_status'] === 'confirmed'): ?>
                         <span class="status-badge status-confirmed">Đã xác nhận</span>
+                    <?php elseif ($booking['booking_status'] === 'pending_payment'): ?>
+                        <span class="status-badge status-pending_payment">Chờ thanh toán cọc SePay</span>
                     <?php elseif ($booking['booking_status'] === 'pending_hotel_payment'): ?>
                         <span class="status-badge status-pending_hotel_payment">Chờ thanh toán tại khách sạn</span>
                     <?php elseif ($booking['booking_status'] === 'checked_in'): ?>
@@ -128,10 +130,17 @@
                 ?>
 
                 <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-light); padding-top: 20px; flex-wrap: wrap; gap: 14px;">
-                    <a href="<?= BASE_URL ?>/booking/success?code=<?= urlencode($booking['booking_code']) ?>" class="btn btn-outline">
-                        <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>
-                        <span>Xem phiếu đặt phòng</span>
-                    </a>
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                        <?php if ($booking['booking_status'] === 'pending_payment' && $booking['payment_method'] === 'online'): ?>
+                            <a href="<?= BASE_URL ?>/booking/pay?code=<?= urlencode($booking['booking_code']) ?>" class="btn btn-primary">
+                                Thanh toán QR SePay
+                            </a>
+                        <?php endif; ?>
+                        <a href="<?= BASE_URL ?>/booking/success?code=<?= urlencode($booking['booking_code']) ?>" class="btn btn-outline">
+                            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>
+                            <span>Xem phiếu đặt phòng</span>
+                        </a>
+                    </div>
 
                     <?php if ($isCancellable): ?>
                         <form action="<?= BASE_URL ?>/booking/cancel" method="post" onsubmit="return confirm('Quý khách có chắc chắn muốn hủy đơn đặt phòng này không? Thao tác này không thể hoàn tác.');">

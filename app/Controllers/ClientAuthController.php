@@ -206,8 +206,19 @@ final class ClientAuthController extends Controller
 
     public function wishlist(): void
     {
-        Auth::requireCustomer();
-        $this->redirect('/account?tab=wishlist');
+        if (!Auth::check()) {
+            $_SESSION['intended_url'] = '/wishlist';
+            $this->redirect('/login');
+        }
+
+        $userId = (int)Auth::id();
+        $wishlist = $this->wishlistModel->getByUser($userId);
+
+        $this->view('client/wishlist', [
+            'title' => 'Phòng yêu thích - Lotte Hotel Hanoi',
+            'wishlist' => $wishlist,
+            'activeNav' => 'wishlist',
+        ], 'client');
     }
 
     public function logout(): void

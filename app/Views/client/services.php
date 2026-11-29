@@ -28,7 +28,7 @@
                 <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-light); padding-top: 14px;">
                     <div>
                         <small style="display: block; font-size: 12px; color: var(--text-muted);">Giá dịch vụ</small>
-                        <strong class="tabular-nums" style="font-size: 18px; color: var(--primary); font-family: var(--font-serif);">
+                        <strong class="tabular-nums" style="font-size: 18px; font-weight: 600; color: var(--primary);">
                             <?= number_format((float)$srv['price'], 0, ',', '.') ?> ₫
                         </strong>
                     </div>

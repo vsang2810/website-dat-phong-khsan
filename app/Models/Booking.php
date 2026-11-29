@@ -321,8 +321,8 @@ final class Booking extends Model
 
             // Total amount
             $totalAmount = max(0.0, $roomSubtotal - $discountAmount + $serviceAmount);
-            $depositAmount = $paymentMethod === 'online' ? round($totalAmount * 0.30, 2) : 0.0;
-            $remainingAmount = max(0.0, $totalAmount - $depositAmount);
+            $depositAmount = $paymentMethod === 'online' ? (float)round($totalAmount * 0.30, 0) : 0.0;
+            $remainingAmount = $totalAmount;
 
             // Generate unique booking code
             do {
@@ -331,10 +331,10 @@ final class Booking extends Model
                 $checkCode->execute(['c' => $bookingCode]);
             } while ((int)$checkCode->fetchColumn() > 0);
 
-            // Determine status based on payment method
+            // Determine initial status based on payment method
             if ($paymentMethod === 'online') {
-                $bookingStatus = 'confirmed';
-                $paymentStatus = 'partially_paid';
+                $bookingStatus = 'pending_payment';
+                $paymentStatus = 'unpaid';
             } else {
                 $bookingStatus = 'pending_hotel_payment';
                 $paymentStatus = 'unpaid';
@@ -379,7 +379,7 @@ final class Booking extends Model
                 'booking_status' => $bookingStatus,
                 'payment_status' => $paymentStatus,
                 'special_request' => $specialRequest,
-                'confirmed_at' => $paymentMethod === 'online' ? date('Y-m-d H:i:s') : null,
+                'confirmed_at' => null,
             ]);
             $bookingId = (int)$this->db->lastInsertId();
 
@@ -430,7 +430,7 @@ final class Booking extends Model
                     :status, :gateway, :paid_at, :note
                 )"
             );
-            $txnCode = 'TXN-' . date('Ymd') . '-' . rand(100000, 999999);
+            $txnCode = 'SEPAY-' . $bookingCode;
             if ($paymentMethod === 'online') {
                 $insPayment->execute([
                     'booking_id' => $bookingId,
@@ -438,15 +438,15 @@ final class Booking extends Model
                     'method' => 'online',
                     'payment_type' => 'deposit',
                     'amount' => $depositAmount,
-                    'status' => 'success',
-                    'gateway' => 'Cổng thanh toán trực tuyến Lotte Pay / QR Banking',
-                    'paid_at' => date('Y-m-d H:i:s'),
-                    'note' => 'Khách hàng thanh toán trực tuyến thành công.',
+                    'status' => 'pending',
+                    'gateway' => 'SePay · TPBank',
+                    'paid_at' => null,
+                    'note' => 'Chờ thanh toán tiền cọc 30% qua mã QR SePay (' . $bookingCode . ').',
                 ]);
             } else {
                 $insPayment->execute([
                     'booking_id' => $bookingId,
-                    'txn_code' => $txnCode,
+                    'txn_code' => 'HTL-' . $bookingCode,
                     'method' => 'pay_at_hotel',
                     'payment_type' => 'full',
                     'amount' => $totalAmount,
@@ -469,6 +469,8 @@ final class Booking extends Model
                 'booking_code' => $bookingCode,
                 'room_number' => $assignedRoom['room_number'],
                 'total_amount' => $totalAmount,
+                'deposit_amount' => $depositAmount,
+                'payment_method' => $paymentMethod,
             ];
         } catch (Throwable $e) {
             if ($this->db->inTransaction()) {
@@ -532,17 +534,27 @@ final class Booking extends Model
             $method = $b['payment_method'];
 
             if ($action === 'confirm_online') {
-                $paid = $b['payment_status'] === 'paid';
-                if (!$paid) {
-                    $st = $this->db->prepare("SELECT COUNT(*) FROM payments WHERE booking_id=:id AND payment_status='success'");
-                    $st->execute(['id' => $id]);
-                    $paid = (int)$st->fetchColumn() > 0;
+                if ($method !== 'online' || $status !== 'pending_payment') {
+                    throw new RuntimeException('Đơn không ở trạng thái chờ thanh toán online.');
                 }
-                if ($method !== 'online' || $status !== 'pending_payment' || !$paid) {
-                    throw new RuntimeException('Chỉ xác nhận đơn thanh toán online đã thanh toán thành công.');
+                $depositAmount = (float)($b['deposit_amount'] ?? 0);
+                $totalAmount = (float)($b['total_amount'] ?? 0);
+                $remaining = max(0.0, $totalAmount - $depositAmount);
+                $newPaymentStatus = $remaining > 0 ? 'partially_paid' : 'paid';
+
+                $st = $this->db->prepare("SELECT id FROM payments WHERE booking_id=:id AND payment_method='online' ORDER BY id DESC LIMIT 1");
+                $st->execute(['id' => $id]);
+                $pid = $st->fetchColumn();
+                if ($pid) {
+                    $this->db->prepare("UPDATE payments SET payment_status='success',paid_at=COALESCE(paid_at,NOW()),confirmed_by=:staff,note=CONCAT(COALESCE(note,''),' | Admin xác nhận đã nhận chuyển khoản SePay') WHERE id=:pid")
+                        ->execute(['staff' => $staff, 'pid' => $pid]);
+                } else {
+                    $this->db->prepare("INSERT INTO payments(booking_id,transaction_code,payment_method,payment_type,amount,payment_status,payment_gateway,paid_at,confirmed_by,note) VALUES(:id,:txn,'online','deposit',:amount,'success','SePay · TPBank',NOW(),:staff,'Admin xác nhận đã nhận chuyển khoản SePay')")
+                        ->execute(['id' => $id, 'txn' => 'SEPAY-' . $b['booking_code'], 'amount' => $depositAmount > 0 ? $depositAmount : $totalAmount, 'staff' => $staff]);
                 }
-                $this->db->prepare("UPDATE bookings SET payment_status='paid',remaining_amount=0,booking_status='confirmed',confirmed_by=:staff,confirmed_at=NOW() WHERE id=:id")
-                    ->execute(['staff' => $staff, 'id' => $id]);
+
+                $this->db->prepare("UPDATE bookings SET payment_status=:ps,remaining_amount=:rem,booking_status='confirmed',confirmed_by=:staff,confirmed_at=NOW() WHERE id=:id")
+                    ->execute(['ps' => $newPaymentStatus, 'rem' => $remaining, 'staff' => $staff, 'id' => $id]);
             } elseif ($action === 'confirm_hotel_payment') {
                 if ($method !== 'pay_at_hotel' || $status !== 'pending_hotel_payment') {
                     throw new RuntimeException('Đơn không ở trạng thái chờ thanh toán tại khách sạn.');
@@ -590,6 +602,109 @@ final class Booking extends Model
             $this->db->commit();
         } catch (Throwable $e) {
             if ($this->db->inTransaction()) $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    public function confirmSepayDepositByCode(
+        string $bookingCode,
+        float $receivedAmount,
+        string $referenceCode = '',
+        string $gateway = 'SePay · TPBank'
+    ): bool {
+        $this->db->beginTransaction();
+        try {
+            $st = $this->db->prepare('SELECT * FROM bookings WHERE booking_code = :code FOR UPDATE');
+            $st->execute(['code' => trim($bookingCode)]);
+            $b = $st->fetch();
+            if (!$b) {
+                $this->db->rollBack();
+                return false;
+            }
+
+            if ($b['booking_status'] === 'confirmed' || in_array($b['payment_status'], ['partially_paid', 'paid'], true)) {
+                $this->db->commit();
+                return true;
+            }
+
+            if ($b['payment_method'] !== 'online' || $b['booking_status'] !== 'pending_payment') {
+                $this->db->rollBack();
+                return false;
+            }
+
+            $totalAmount = (float)$b['total_amount'];
+            $expectedDeposit = (float)$b['deposit_amount'] > 0 ? (float)$b['deposit_amount'] : $totalAmount;
+            if ($receivedAmount + 1 < $expectedDeposit) {
+                $this->db->rollBack();
+                return false;
+            }
+
+            $actualPaid = min($totalAmount, max($expectedDeposit, $receivedAmount));
+            $remaining = max(0.0, $totalAmount - $actualPaid);
+            $newPaymentStatus = $remaining > 0 ? 'partially_paid' : 'paid';
+            $txnCode = $referenceCode !== '' ? $referenceCode : ('SEPAY-' . $b['booking_code']);
+
+            $payStmt = $this->db->prepare(
+                "SELECT id FROM payments WHERE booking_id = :id AND payment_method = 'online' ORDER BY id DESC LIMIT 1"
+            );
+            $payStmt->execute(['id' => (int)$b['id']]);
+            $pid = $payStmt->fetchColumn();
+
+            if ($pid) {
+                $this->db->prepare(
+                    "UPDATE payments
+                     SET payment_status = 'success',
+                         transaction_code = :txn,
+                         payment_gateway = :gateway,
+                         amount = :amount,
+                         paid_at = NOW(),
+                         note = CONCAT(COALESCE(note, ''), ' | Đã đối soát tự động qua SePay')
+                     WHERE id = :pid"
+                )->execute([
+                    'txn' => $txnCode,
+                    'gateway' => $gateway,
+                    'amount' => $actualPaid,
+                    'pid' => (int)$pid,
+                ]);
+            } else {
+                $this->db->prepare(
+                    "INSERT INTO payments (
+                        booking_id, transaction_code, payment_method, payment_type,
+                        amount, payment_status, payment_gateway, paid_at, note
+                     ) VALUES (
+                        :id, :txn, 'online', :ptype, :amount, 'success', :gateway, NOW(),
+                        'Đã đối soát tự động qua SePay'
+                     )"
+                )->execute([
+                    'id' => (int)$b['id'],
+                    'txn' => $txnCode,
+                    'ptype' => $remaining > 0 ? 'deposit' : 'full',
+                    'amount' => $actualPaid,
+                    'gateway' => $gateway,
+                ]);
+            }
+
+            $this->db->prepare(
+                "UPDATE bookings
+                 SET booking_status = 'confirmed',
+                     payment_status = :ps,
+                     deposit_amount = :dep,
+                     remaining_amount = :rem,
+                     confirmed_at = NOW()
+                 WHERE id = :id"
+            )->execute([
+                'ps' => $newPaymentStatus,
+                'dep' => $actualPaid,
+                'rem' => $remaining,
+                'id' => (int)$b['id'],
+            ]);
+
+            $this->db->commit();
+            return true;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
             throw $e;
         }
     }

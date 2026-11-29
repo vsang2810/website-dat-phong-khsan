@@ -65,16 +65,50 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
 
                 if (res.status === 401) {
-                    showToast('Quý khách vui lòng đăng nhập để lưu phòng yêu thích!');
+                    showToast('Quý khách vui lòng đăng nhập để lưu phòng yêu thích.');
                     setTimeout(() => { window.location.href = `${window.BASE_URL || ''}/login`; }, 1200);
                     return;
                 }
 
                 const data = await res.json();
                 if (data.success) {
-                    btn.classList.toggle('active', data.is_wishlisted);
-                    btn.setAttribute('title', data.is_wishlisted ? 'Đã lưu yêu thích' : 'Lưu vào yêu thích');
-                    showToast(data.message);
+                    document.querySelectorAll(`.js-wishlist-btn[data-room-type-id="${roomTypeId}"]`).forEach(targetBtn => {
+                        targetBtn.classList.toggle('active', data.is_wishlisted);
+                        targetBtn.setAttribute('title', data.is_wishlisted ? 'Đã lưu yêu thích' : 'Lưu vào yêu thích');
+                        const labelSpan = targetBtn.querySelector('span');
+                        if (labelSpan) {
+                            labelSpan.textContent = data.is_wishlisted ? 'Đã lưu trong yêu thích' : 'Lưu vào phòng yêu thích';
+                        }
+                    });
+
+                    const badge = document.getElementById('headerWishlistCount');
+                    if (badge && typeof data.count === 'number') {
+                        badge.textContent = String(data.count);
+                        badge.style.display = data.count > 0 ? 'inline-grid' : 'none';
+                    }
+
+                    const pageCount = document.getElementById('wishlistPageCount');
+                    if (pageCount && typeof data.count === 'number') {
+                        pageCount.textContent = String(data.count);
+                    }
+
+                    if (!data.is_wishlisted) {
+                        const card = btn.closest('.js-wishlist-card');
+                        const grid = btn.closest('.js-wishlist-page-grid');
+                        if (card && grid) {
+                            card.remove();
+                            if (grid.querySelectorAll('.js-wishlist-card').length === 0) {
+                                window.location.reload();
+                                return;
+                            }
+                        }
+                    }
+
+                    showToast(
+                        data.message,
+                        'success',
+                        data.is_wishlisted ? { label: 'Xem danh sách', href: `${window.BASE_URL || ''}/wishlist` } : null
+                    );
                 } else {
                     showToast(data.message || 'Có lỗi xảy ra.', 'error');
                 }
@@ -230,7 +264,7 @@ function initContactForm() {
             if (firstErr) firstErr.scrollIntoView({ behavior: 'smooth', block: 'center' });
         } else if (submitBtn) {
             submitBtn.disabled = true;
-            submitBtn.textContent = '⏳ Đang gửi...';
+            submitBtn.textContent = 'Đang gửi...';
         }
     });
 }
@@ -296,11 +330,48 @@ function initBookingCalculator() {
 
         const grand = Math.max(0, roomSub - appliedDiscount + servicesTotal);
         if (grandTotalEl) grandTotalEl.textContent = formatCurrency(grand);
-        const deposit = grand * 0.30;
+        const selectedMethod = document.querySelector('input[name="payment_method"]:checked')?.value || 'online';
+        const deposit = selectedMethod === 'online' ? Math.round(grand * 0.30) : 0;
         if (depositEl) depositEl.textContent = formatCurrency(deposit);
         if (remainingEl) remainingEl.textContent = formatCurrency(grand - deposit);
         if (guestsInput) guestsInput.value = (parseInt(adultsInput?.value || '1', 10) || 1) + (parseInt(childrenInput?.value || '0', 10) || 0);
+
+        const sepayBox = document.getElementById('sepayInlinePreview');
+        const sepayQr = document.getElementById('sepayPreviewQr');
+        const sepayDep = document.getElementById('sepayPreviewDeposit');
+        if (sepayBox) {
+            sepayBox.style.display = selectedMethod === 'online' ? 'flex' : 'none';
+        }
+        if (sepayDep) {
+            sepayDep.textContent = formatCurrency(deposit);
+        }
+        if (sepayQr && selectedMethod === 'online') {
+            const params = new URLSearchParams({
+                bank: sepayQr.dataset.bank || 'TPBank',
+                acc: sepayQr.dataset.acc || '38386230507',
+                template: 'compact',
+                amount: String(deposit),
+                showinfo: 'true',
+                fullacc: 'true',
+                holder: sepayQr.dataset.holder || 'TRAN HUY PHUC',
+                store: sepayQr.dataset.store || 'LOTTE HOTEL HANOI',
+            });
+            const nextSrc = `${sepayQr.dataset.baseUrl || 'https://vietqr.app/img'}?${params.toString()}`;
+            if (sepayQr.dataset.lastSrc !== nextSrc) {
+                sepayQr.dataset.lastSrc = nextSrc;
+                sepayQr.src = nextSrc;
+            }
+        }
     }
+
+    document.querySelectorAll('input[name="payment_method"]').forEach(radio => {
+        radio.addEventListener('change', () => {
+            document.querySelectorAll('.payment-radio-card').forEach(card => card.classList.remove('active'));
+            const card = radio.closest('.payment-radio-card');
+            if (card) card.classList.add('active');
+            recalculate();
+        });
+    });
 
     function renderChildrenAges() {
         if (!childrenAges || !childrenInput) return;
@@ -396,7 +467,7 @@ function initBookingCalculator() {
                     if (discountEl)  discountEl.textContent = '-' + formatCurrency(appliedDiscount);
                     if (voucherMsg) {
                         voucherMsg.className  = 'voucher-msg-success';
-                        voucherMsg.textContent = `✓ Áp dụng thành công! Giảm ${formatCurrency(appliedDiscount)}`;
+                        voucherMsg.textContent = `Đã áp dụng mã, giảm ${formatCurrency(appliedDiscount)}`;
                     }
                 } else {
                     appliedDiscount = 0;
@@ -425,7 +496,7 @@ function formatCurrency(num) {
     return new Intl.NumberFormat('vi-VN').format(Math.round(num)) + ' ₫';
 }
 
-function showToast(msg, type = 'success') {
+function showToast(msg, type = 'success', action = null) {
     let toast = document.getElementById('siteToast');
     if (!toast) {
         toast = document.createElement('div');
@@ -434,31 +505,44 @@ function showToast(msg, type = 'success') {
             position: fixed;
             bottom: 24px;
             right: 24px;
-            max-width: 320px;
-            background: #1b1e21;
+            max-width: 340px;
+            background: #161513;
             color: #fff;
-            padding: 12px 20px;
+            padding: 12px 16px;
             border-radius: 8px;
-            box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.2);
             font-size: 14px;
             z-index: 9999;
-            transition: opacity 0.3s, transform 0.3s;
-            border-left: 4px solid #8c7962;
+            transition: opacity 0.25s, transform 0.25s;
+            border-left: 3px solid #78654e;
             line-height: 1.4;
+            display: flex;
+            align-items: center;
+            gap: 12px;
         `;
         document.body.appendChild(toast);
     }
-    toast.style.borderLeftColor = type === 'error' ? '#cf3d3d' : '#8c7962';
-    toast.textContent = msg;
+    toast.style.borderLeftColor = type === 'error' ? '#b91c1c' : '#78654e';
+    toast.innerHTML = '';
+    const textSpan = document.createElement('span');
+    textSpan.textContent = msg;
+    toast.appendChild(textSpan);
+    if (action && action.href && action.label) {
+        const link = document.createElement('a');
+        link.href = action.href;
+        link.textContent = action.label;
+        link.style.cssText = 'color:#e5d6be;font-weight:500;white-space:nowrap;text-decoration:underline;margin-left:auto;';
+        toast.appendChild(link);
+    }
     toast.style.opacity   = '1';
     toast.style.transform = 'translateY(0)';
-    toast.style.display   = 'block';
+    toast.style.display   = 'flex';
 
     clearTimeout(toast._timer);
     toast._timer = setTimeout(() => {
         toast.style.opacity   = '0';
         toast.style.transform = 'translateY(8px)';
-        setTimeout(() => { toast.style.display = 'none'; }, 300);
-    }, 3500);
+        setTimeout(() => { toast.style.display = 'none'; }, 250);
+    }, 4000);
 }
 

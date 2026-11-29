@@ -1,11 +1,11 @@
 <div class="container-narrow" style="padding-top: 50px; padding-bottom: 80px; max-width: 520px;">
     <div class="checkout-card" style="box-shadow: var(--shadow-md); padding: 36px;">
         <div style="text-align: center; margin-bottom: 28px;">
-            <div class="brand-mark" style="margin: 0 auto 14px; width: 50px; height: 50px; font-size: 28px;">L</div>
-            <span class="section-eyebrow" style="margin-bottom: 6px;">JOIN LOTTE REWARDS</span>
-            <h1 style="font-size: 26px; margin: 0 0 6px;">Đăng Ký Tài Khoản</h1>
+            <div class="brand-mark" style="margin: 0 auto 14px; width: 44px; height: 44px; font-size: 18px;">L</div>
+            <span class="section-eyebrow" style="margin-bottom: 6px;">Thành viên Lotte Hotel</span>
+            <h1 style="font-size: 28px; margin: 0 0 6px;">Đăng ký tài khoản</h1>
             <p style="color: var(--text-muted); font-size: 14px; margin: 0;">
-                Trở thành thành viên để tích lũy quyền lợi và đặt phòng với giá tốt nhất.
+                Tạo tài khoản để theo dõi lịch sử đặt phòng và lưu hạng phòng yêu thích.
             </p>
         </div>
 

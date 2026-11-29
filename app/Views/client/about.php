@@ -6,10 +6,10 @@
 
     <!-- HERO ABOUT -->
     <div class="section-header" style="text-align: left; margin-bottom: 40px;">
-        <span class="section-eyebrow">LOTTE HOTEL HANOI</span>
-        <h1 style="font-size: 38px; margin: 0 0 14px;">Tuyệt Tác Kiến Trúc &amp; Biểu Tượng Hiếu Khách</h1>
-        <p class="section-desc" style="margin: 0; font-size: 16px; max-width: 800px;">
-            LOTTE HOTEL HANOI tự hào là khách sạn 5 sao sang trọng bậc nhất thủ đô, kết nối hài hòa giữa nét đẹp truyền thống Việt Nam và chuẩn mực phục vụ quốc tế đẳng cấp.
+        <span class="section-eyebrow">Lotte Hotel Hanoi</span>
+        <h1 style="font-size: 36px; margin: 0 0 12px;">Kiến trúc &amp; dịch vụ lưu trú 5 sao</h1>
+        <p class="section-desc" style="margin: 0; font-size: 16px; max-width: 780px;">
+            Khách sạn 5 sao tại trung tâm Ba Đình, kết nối hài hòa giữa nét đẹp văn hóa Việt Nam và chuẩn mực phục vụ quốc tế.
         </p>
     </div>
 
@@ -63,7 +63,7 @@
     <!-- MAIN STORY -->
     <div style="display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 50px; margin-bottom: 60px; align-items: start;" class="about-story-grid">
         <div>
-            <h2 style="font-size: 26px; margin-bottom: 16px;">Vị Thế Biểu Tượng Giữa Lòng Hà Nội</h2>
+            <h2 style="font-size: 26px; margin-bottom: 16px;">Vị thế giữa trung tâm Hà Nội</h2>
             <p style="font-size: 15px; line-height: 1.8; color: var(--text-muted); margin-bottom: 18px;">
                 Tọa lạc tại góc giao cắt giữa phố Liễu Giai và Đào Tấn - một trong những vị trí trung tâm sầm uất và đắt giá nhất Hà Nội, khách sạn LOTTE HOTEL HANOI sở hữu 318 phòng nghỉ sang trọng được bố trí từ tầng 33 đến tầng 64 của tòa cao ốc 65 tầng.
             </p>
@@ -77,7 +77,7 @@
 
         <div style="background: #fff; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 30px; box-shadow: var(--shadow-sm);">
             <h3 style="font-size: 18px; margin-bottom: 16px; border-bottom: 1px solid var(--border-light); padding-bottom: 10px;">
-                Thông Số Khách Sạn
+                Thông số khách sạn
             </h3>
             <div style="display: grid; gap: 14px; font-size: 14px;">
                 <div style="display: flex; justify-content: space-between;">
@@ -155,7 +155,7 @@
 
     <!-- POLICIES SECTION -->
     <div id="policies" style="background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 40px; margin-bottom: 40px;">
-        <h2 style="font-size: 24px; margin-bottom: 20px;">Quy Định &amp; Chính Sách Hoạt Động</h2>
+        <h2 style="font-size: 24px; margin-bottom: 20px;">Quy định &amp; chính sách hoạt động</h2>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px; font-size: 14px; line-height: 1.8; color: var(--text-muted);" class="about-policies-grid">
             <div>
                 <h4 style="color: var(--dark); margin-bottom: 8px;">1. Thủ tục nhận và trả phòng</h4>

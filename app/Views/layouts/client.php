@@ -7,7 +7,7 @@
     <title><?= htmlspecialchars($title ?? 'LOTTE HOTEL HANOI', ENT_QUOTES, 'UTF-8') ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= htmlspecialchars(asset_url('assets/css/client.css')) ?>">
     <script>
         window.BASE_URL = <?= json_encode(BASE_URL) ?>;
@@ -46,8 +46,8 @@
         <a href="<?= BASE_URL ?>/" class="brand">
             <span class="brand-mark">L</span>
             <div class="brand-text">
-                <span class="brand-title">LOTTE HOTEL</span>
-                <span class="brand-sub">HANOI · VIETNAM</span>
+                <span class="brand-title">Lotte Hotel</span>
+                <span class="brand-sub">Hà Nội</span>
             </div>
         </a>
 
@@ -63,13 +63,29 @@
         </nav>
 
         <div class="header-actions">
+            <?php
+                $headerWishlistCount = 0;
+                if (Auth::check()) {
+                    try {
+                        $headerWishlistCount = (new Wishlist())->countByUser((int)Auth::id());
+                    } catch (Throwable $e) {
+                        $headerWishlistCount = 0;
+                    }
+                }
+            ?>
+            <a href="<?= BASE_URL ?>/wishlist" class="header-wishlist-link <?= ($activeNav ?? '') === 'wishlist' ? 'active' : '' ?>" title="Phòng yêu thích" aria-label="Phòng yêu thích">
+                <svg class="ui-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+                <span class="header-wishlist-label">Yêu thích</span>
+                <span id="headerWishlistCount" class="wishlist-count-badge tabular-nums" <?= $headerWishlistCount > 0 ? '' : 'style="display:none;"' ?>><?= $headerWishlistCount ?></span>
+            </a>
+
             <?php if (Auth::check()): ?>
                 <?php $user = Auth::user(); ?>
                 <div class="user-menu-wrap">
-                    <button class="user-menu-btn" type="button">
+                    <button class="user-menu-btn" type="button" aria-expanded="false">
                         <span class="user-avatar-circle"><?= htmlspecialchars(mb_strtoupper(mb_substr($user['full_name'] ?? 'U', 0, 1))) ?></span>
                         <span><?= htmlspecialchars(mb_substr($user['full_name'] ?? 'Khách', 0, 15)) ?></span>
-                        <small>▾</small>
+                        <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                     </button>
                     <div class="user-dropdown">
                         <div class="user-dropdown-header">
@@ -108,10 +124,10 @@
 <div id="mobileNavDrawer" class="mobile-nav-drawer" role="navigation" aria-label="Menu di động">
     <div class="mobile-nav-header">
         <div class="brand">
-            <span class="brand-mark" style="width:32px;height:32px;font-size:16px;">L</span>
+            <span class="brand-mark" style="width:32px;height:32px;font-size:15px;">L</span>
             <div class="brand-text">
-                <span class="brand-title" style="font-size:14px;">LOTTE HOTEL</span>
-                <span class="brand-sub" style="font-size:10px;">Hanoi · Vietnam</span>
+                <span class="brand-title" style="font-size:15px;">Lotte Hotel</span>
+                <span class="brand-sub" style="font-size:11px;">Hà Nội</span>
             </div>
         </div>
         <button id="mobileNavClose" aria-label="Đóng menu" style="background:none;border:none;cursor:pointer;color:var(--text-muted);display:inline-flex;align-items:center;justify-content:center;padding:4px;">
@@ -125,6 +141,7 @@
         <li><a href="<?= BASE_URL ?>/booking/lookup" class="<?= ($activeNav ?? '') === 'lookup' ? 'active' : '' ?>" style="display:flex;align-items:center;gap:10px;"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span>Tra cứu đơn</span></a></li>
         <li><a href="<?= BASE_URL ?>/about" class="<?= ($activeNav ?? '') === 'about' ? 'active' : '' ?>" style="display:flex;align-items:center;gap:10px;"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span>Về khách sạn</span></a></li>
         <li><a href="<?= BASE_URL ?>/contact" class="<?= ($activeNav ?? '') === 'contact' ? 'active' : '' ?>" style="display:flex;align-items:center;gap:10px;"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>Liên hệ</span></a></li>
+        <li><a href="<?= BASE_URL ?>/wishlist" class="<?= ($activeNav ?? '') === 'wishlist' ? 'active' : '' ?>" style="display:flex;align-items:center;gap:10px;"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg><span>Phòng yêu thích</span></a></li>
     </ul>
     <div style="padding: 20px 24px; border-top: 1px solid var(--border);">
         <?php if (Auth::check()): ?>
@@ -178,8 +195,8 @@
                 <div class="brand" style="margin-bottom: 16px;">
                     <span class="brand-mark" style="background: rgba(255,255,255,0.08); border-color: var(--gold); color: var(--gold);">L</span>
                     <div class="brand-text">
-                        <span class="brand-title" style="color: #fff;">LOTTE HOTEL</span>
-                        <span class="brand-sub" style="color: var(--gold);">HANOI · 5-STAR LUXURY</span>
+                        <span class="brand-title" style="color: #fff;">Lotte Hotel</span>
+                        <span class="brand-sub" style="color: var(--gold);">Hà Nội · Khách sạn 5 sao</span>
                     </div>
                 </div>
                 <p style="font-size: 13px; line-height: 1.6; color: #a5abb0;">

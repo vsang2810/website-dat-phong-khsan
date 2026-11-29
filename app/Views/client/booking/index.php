@@ -57,7 +57,7 @@
                         </div>
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
                         <div class="form-group">
                             <label class="form-label" for="bookingCheckIn">Ngày nhận phòng</label>
                             <input type="date" name="check_in" id="bookingCheckIn" class="form-control" value="<?= htmlspecialchars($checkIn) ?>" min="<?= date('Y-m-d') ?>" required>
@@ -184,10 +184,10 @@
                             <div class="payment-radio-title">
                                 <input type="radio" name="payment_method" value="online" checked>
                                 <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-                                <span>Thanh toán trực tuyến</span>
+                                <span>Thanh toán trực tuyến (SePay QR)</span>
                             </div>
                             <div class="payment-radio-desc">
-                                Thanh toán online 30% tiền cọc để giữ phòng; 70% còn lại thanh toán khi nhận phòng. Xác nhận giữ phòng sau khi cọc thành công.
+                                Quét mã QR VietQR (TPBank) để cọc 30% giữ phòng; 70% còn lại thanh toán khi nhận phòng.
                             </div>
                         </label>
 
@@ -201,6 +201,42 @@
                                 Không cọc online. Thanh toán đủ tại quầy khi nhận phòng, tùy tình trạng phòng còn trống.
                             </div>
                         </label>
+                    </div>
+
+                    <?php
+                        $initialDeposit = (int)round((float)$room['base_price'] * $nights * 0.30);
+                        $previewQrUrl = $sepay['qr_base_url'] . '?' . http_build_query([
+                            'bank' => $sepay['bank'],
+                            'acc' => $sepay['account_number'],
+                            'template' => $sepay['template'],
+                            'amount' => $initialDeposit,
+                            'showinfo' => 'true',
+                            'fullacc' => $sepay['fullacc'] ?? 'true',
+                            'holder' => $sepay['account_name'],
+                            'store' => $sepay['store'] ?? 'LOTTE HOTEL HANOI',
+                        ], '', '&', PHP_QUERY_RFC3986);
+                    ?>
+                    <div id="sepayInlinePreview" style="margin-top: 16px; padding: 16px; background: var(--primary-soft); border: 1px solid var(--border); border-radius: var(--radius-sm); display: flex; gap: 20px; align-items: center; flex-wrap: wrap;">
+                        <div style="background: #fff; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px; flex-shrink: 0;">
+                            <img
+                                id="sepayPreviewQr"
+                                src="<?= htmlspecialchars($previewQrUrl, ENT_QUOTES, 'UTF-8') ?>"
+                                data-base-url="<?= htmlspecialchars($sepay['qr_base_url'], ENT_QUOTES, 'UTF-8') ?>"
+                                data-bank="<?= htmlspecialchars($sepay['bank'], ENT_QUOTES, 'UTF-8') ?>"
+                                data-acc="<?= htmlspecialchars($sepay['account_number'], ENT_QUOTES, 'UTF-8') ?>"
+                                data-holder="<?= htmlspecialchars($sepay['account_name'], ENT_QUOTES, 'UTF-8') ?>"
+                                data-store="<?= htmlspecialchars($sepay['store'] ?? 'LOTTE HOTEL HANOI', ENT_QUOTES, 'UTF-8') ?>"
+                                alt="Xem trước mã QR SePay TPBank"
+                                style="width: 132px; height: auto; display: block;"
+                            >
+                        </div>
+                        <div style="flex: 1; min-width: 220px; font-size: 13px; color: var(--text-muted); line-height: 1.6;">
+                            <div style="font-weight: 600; color: var(--dark); margin-bottom: 4px;">Cổng thanh toán VietQR · SePay</div>
+                            <div>Ngân hàng: <strong style="color: var(--dark);"><?= htmlspecialchars($sepay['bank_name']) ?></strong></div>
+                            <div>Số tài khoản: <strong class="tabular-nums" style="font-family: var(--font-mono); color: var(--dark);"><?= htmlspecialchars($sepay['account_number']) ?></strong> · <strong><?= htmlspecialchars($sepay['account_name']) ?></strong></div>
+                            <div>Tiền cọc tạm tính (30%): <strong id="sepayPreviewDeposit" class="tabular-nums" style="color: var(--primary);"><?= number_format($initialDeposit, 0, ',', '.') ?> ₫</strong></div>
+                            <div style="margin-top: 6px; font-size: 12px;">Nhấn <strong>Xác nhận đặt phòng</strong> để tạo mã đơn riêng và chuyển sang trang quét mã QR đối soát tự động.</div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -246,7 +282,7 @@
 
                     <div class="booking-calc-row total">
                         <span>Tổng thanh toán:</span>
-                        <span style="font-size: 22px; color: var(--primary); font-family: var(--font-serif);" id="calcGrandTotal">
+                        <span class="tabular-nums" style="font-size: 20px; font-weight: 600; color: var(--primary);" id="calcGrandTotal">
                             <?= number_format((float)$room['base_price'] * $nights, 0, ',', '.') ?> ₫
                         </span>
                     </div>

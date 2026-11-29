@@ -1,7 +1,7 @@
 <?php $v = static fn(string $key, string $default = ''): string => htmlspecialchars((string)($hotel[$key] ?? $default), ENT_QUOTES, 'UTF-8'); ?>
 <div class="page-heading">
     <div>
-        <span class="eyebrow">HOTEL PROFILE</span>
+        <span class="eyebrow">Hồ sơ khách sạn</span>
         <h1>Thông tin khách sạn</h1>
         <p class="muted">Cấu hình thông tin thương hiệu, địa chỉ, hotline, giờ nhận/trả phòng của LOTTE HOTEL HANOI.</p>
     </div>

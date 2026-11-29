@@ -1,6 +1,6 @@
 <div class="page-heading">
     <div>
-        <span class="eyebrow">ROOM CATEGORY MANAGEMENT</span>
+        <span class="eyebrow">Hạng phòng</span>
         <h1>Quản lý hạng phòng</h1>
         <p class="muted">
             Quản lý các hạng phòng của <?= htmlspecialchars($hotel['name'] ?? 'LOTTE HOTEL HANOI') ?>: diện tích, sức chứa, loại giường, giá niêm yết và số lượng phòng thực tế.
@@ -29,24 +29,24 @@
 ?>
 
 <!-- SUMMARY STATS -->
-<div class="stats-grid" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 20px;">
+<div class="stats-grid" style="margin-bottom: 20px;">
     <div class="stat-card">
-        <div class="stat-top"><span>Tổng số hạng phòng</span><span class="stat-icon sand">▣</span></div>
+        <div class="stat-top"><span>Tổng số hạng phòng</span></div>
         <strong class="stat-value"><?= $totalCategories ?> <small>hạng</small></strong>
         <div class="stat-foot">Áp dụng cho toàn khách sạn</div>
     </div>
     <div class="stat-card">
-        <div class="stat-top"><span>Đang kinh doanh</span><span class="stat-icon mint">✓</span></div>
-        <strong class="stat-value" style="color: #23845b;"><?= $activeCategories ?> <small>hạng</small></strong>
+        <div class="stat-top"><span>Đang kinh doanh</span></div>
+        <strong class="stat-value" style="color: var(--success);"><?= $activeCategories ?> <small>hạng</small></strong>
         <div class="stat-foot">Khách có thể đặt online</div>
     </div>
     <div class="stat-card">
-        <div class="stat-top"><span>Tạm ngừng bán</span><span class="stat-icon peach">✕</span></div>
-        <strong class="stat-value" style="color: #cf3d3d;"><?= $inactiveCategories ?> <small>hạng</small></strong>
+        <div class="stat-top"><span>Tạm ngừng bán</span></div>
+        <strong class="stat-value" style="color: var(--danger);"><?= $inactiveCategories ?> <small>hạng</small></strong>
         <div class="stat-foot">Ẩn khỏi luồng đặt phòng</div>
     </div>
     <div class="stat-card">
-        <div class="stat-top"><span>Tổng phòng thực tế</span><span class="stat-icon lavender">▦</span></div>
+        <div class="stat-top"><span>Tổng phòng thực tế</span></div>
         <strong class="stat-value"><?= $totalRooms ?> <small>phòng</small></strong>
         <div class="stat-foot"><a href="<?= BASE_URL ?>/admin/rooms" style="text-decoration: underline;">Quản lý kho phòng →</a></div>
     </div>
@@ -55,7 +55,7 @@
 <!-- FILTER -->
 <div class="panel booking-filter-panel">
     <form method="post" action="<?= BASE_URL ?>/admin/room-types" class="simple-filter">
-        <input type="search" name="q" value="<?= htmlspecialchars($q, ENT_QUOTES, 'UTF-8') ?>" placeholder="Tìm theo tên hạng phòng, loại giường, mô tả...">
+        <input type="search" name="q" value="<?= htmlspecialchars($q, ENT_QUOTES, 'UTF-8') ?>" placeholder="Tìm theo tên hạng phòng, loại giường, mô tả">
         <select name="status">
             <option value="">Tất cả trạng thái</option>
             <option value="active" <?= ($status === 'active') ? 'selected' : '' ?>>Đang bán (Active)</option>
@@ -70,8 +70,8 @@
 <div class="panel booking-table-panel">
     <div class="panel-heading">
         <div>
-            <span class="eyebrow">ROOM CATEGORIES</span>
-            <h2>Danh sách các hạng phòng</h2>
+            <span class="eyebrow">Danh sách hạng phòng</span>
+            <h2>Các hạng phòng đang quản lý</h2>
         </div>
         <span class="subtle-tag"><?= count($roomTypes) ?> hạng phòng</span>
     </div>
@@ -80,15 +80,15 @@
         <table class="booking-management-table">
             <thead>
                 <tr>
-                    <th style="width: 70px;">ẢNH</th>
-                    <th>TÊN HẠNG PHÒNG</th>
-                    <th>DIỆN TÍCH</th>
-                    <th>SỨC CHỨA</th>
-                    <th>LOẠI GIƯỜNG</th>
-                    <th style="text-align: right;">GIÁ NIÊM YẾT / ĐÊM</th>
-                    <th style="text-align: center;">PHÒNG THỰC TẾ</th>
-                    <th>TRẠNG THÁI</th>
-                    <th style="text-align: right;">THAO TÁC</th>
+                    <th style="width: 72px;">Ảnh</th>
+                    <th>Tên hạng phòng</th>
+                    <th>Diện tích</th>
+                    <th>Sức chứa</th>
+                    <th>Loại giường</th>
+                    <th style="text-align: right;">Giá niêm yết / đêm</th>
+                    <th style="text-align: center;">Phòng thực tế</th>
+                    <th>Trạng thái</th>
+                    <th style="text-align: right;">Thao tác</th>
                 </tr>
             </thead>
             <tbody>

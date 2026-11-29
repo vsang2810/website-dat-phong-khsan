@@ -116,6 +116,8 @@
                                             <td>
                                                 <?php if ($b['booking_status'] === 'confirmed'): ?>
                                                     <span class="status-badge status-confirmed">Đã xác nhận</span>
+                                                <?php elseif ($b['booking_status'] === 'pending_payment'): ?>
+                                                    <span class="status-badge status-pending_payment">Chờ cọc SePay</span>
                                                 <?php elseif ($b['booking_status'] === 'pending_hotel_payment'): ?>
                                                     <span class="status-badge status-pending_hotel_payment">Chờ thanh toán</span>
                                                 <?php elseif ($b['booking_status'] === 'checked_in'): ?>
@@ -130,6 +132,9 @@
                                             </td>
                                             <td style="text-align: right;">
                                                 <div style="display: flex; gap: 6px; justify-content: flex-end;">
+                                                    <?php if ($b['booking_status'] === 'pending_payment' && $b['payment_method'] === 'online'): ?>
+                                                        <a href="<?= BASE_URL ?>/booking/pay?code=<?= urlencode($b['booking_code']) ?>" class="btn btn-primary btn-sm">Thanh toán QR</a>
+                                                    <?php endif; ?>
                                                     <a href="<?= BASE_URL ?>/booking/success?code=<?= urlencode($b['booking_code']) ?>" class="btn btn-outline btn-sm" title="Xem phiếu đặt">
                                                         <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
                                                         <span>Xem</span>
@@ -251,11 +256,14 @@
                             <a href="<?= BASE_URL ?>/rooms" class="btn btn-outline btn-sm">Khám phá ngay</a>
                         </div>
                     <?php else: ?>
-                        <div class="rooms-grid" style="grid-template-columns: repeat(2, 1fr);">
+                        <div class="rooms-grid js-wishlist-page-grid" style="grid-template-columns: repeat(2, 1fr);">
                             <?php foreach ($wishlist as $room): ?>
-                                <div class="room-card">
+                                <div class="room-card js-wishlist-card" data-room-type-id="<?= (int)$room['id'] ?>">
                                     <div class="room-image-wrap" style="height: 180px;">
                                         <img src="<?= htmlspecialchars(asset_url($room['thumbnail'] ?? '')) ?>" alt="<?= htmlspecialchars($room['name']) ?>" class="room-image" onerror="this.src='<?= htmlspecialchars(asset_url('assets/images/hotel-banner.png')) ?>'">
+                                        <button type="button" class="room-wishlist-btn js-wishlist-btn active" data-room-type-id="<?= (int)$room['id'] ?>" title="Xóa khỏi yêu thích" aria-label="Xóa khỏi yêu thích">
+                                            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+                                        </button>
                                         <div class="room-price-badge tabular-nums">
                                             <?= number_format((float)$room['base_price'], 0, ',', '.') ?> ₫
                                         </div>

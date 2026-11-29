@@ -192,7 +192,7 @@
             <div class="sticky-booking-card">
                 <div style="border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 16px;">
                     <div style="font-size: 12px; color: var(--text-muted); font-weight: 500;">Giá niêm yết từ khách sạn</div>
-                    <div class="tabular-nums" style="font-size: 26px; font-weight: 600; color: var(--primary); font-family: var(--font-serif); margin-top: 4px;">
+                    <div class="tabular-nums" style="font-size: 26px; font-weight: 600; color: var(--primary); margin-top: 4px;">
                         <?= number_format((float)$room['base_price'], 0, ',', '.') ?> ₫ <span style="font-size: 14px; font-weight: normal; color: var(--text-muted);">/ đêm</span>
                     </div>
                 </div>

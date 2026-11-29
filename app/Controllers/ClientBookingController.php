@@ -50,6 +50,7 @@ final class ClientBookingController extends Controller
         $promotions = $this->promotionModel->allActive();
 
         $currentUser = Auth::user();
+        $sepay = require BASE_PATH . '/config/sepay.php';
 
         $this->view('client/booking/index', [
             'title' => 'Đặt phòng - ' . $room['name'],
@@ -64,6 +65,7 @@ final class ClientBookingController extends Controller
             'services' => $services,
             'promotions' => $promotions,
             'currentUser' => $currentUser,
+            'sepay' => $sepay,
             'activeNav' => 'rooms',
         ], 'client');
     }
@@ -147,11 +149,204 @@ final class ClientBookingController extends Controller
                 'user_id' => $userId,
             ]);
 
-            $_SESSION['flash_success'] = 'Đặt phòng thành công! Mã đơn của bạn là: ' . $result['booking_code'];
+            if ($paymentMethod === 'online') {
+                $this->redirect('/booking/pay?code=' . urlencode($result['booking_code']));
+            }
+
+            $_SESSION['flash_success'] = 'Đặt phòng thành công. Mã đơn của bạn là: ' . $result['booking_code'];
             $this->redirect('/booking/success?code=' . urlencode($result['booking_code']));
         } catch (Throwable $e) {
             $_SESSION['flash_error'] = $e->getMessage();
             $this->redirect('/booking?room_type_id=' . $roomTypeId . '&check_in=' . urlencode($checkIn) . '&check_out=' . urlencode($checkOut));
+        }
+    }
+
+    public function pay(): void
+    {
+        $code = trim((string)($_GET['code'] ?? ''));
+        if ($code === '') {
+            $this->redirect('/');
+        }
+
+        $booking = $this->bookingModel->findByCode($code);
+        if (!$booking) {
+            http_response_code(404);
+            $this->view('errors/404', ['title' => 'Không tìm thấy đơn đặt phòng'], 'client');
+            return;
+        }
+
+        if ($booking['payment_method'] !== 'online'
+            || in_array($booking['booking_status'], ['confirmed', 'checked_in', 'completed'], true)
+            || in_array($booking['payment_status'], ['partially_paid', 'paid'], true)) {
+            $this->redirect('/booking/success?code=' . urlencode($booking['booking_code']));
+        }
+
+        if ($booking['booking_status'] === 'cancelled') {
+            $_SESSION['flash_error'] = 'Đơn đặt phòng này đã bị hủy.';
+            $this->redirect('/booking/lookup?code=' . urlencode($booking['booking_code']));
+        }
+
+        $sepay = require BASE_PATH . '/config/sepay.php';
+        $depositAmount = (int)round((float)($booking['deposit_amount'] > 0 ? $booking['deposit_amount'] : $booking['total_amount']));
+        $qrUrl = $sepay['qr_base_url'] . '?' . http_build_query([
+            'bank' => $sepay['bank'],
+            'acc' => $sepay['account_number'],
+            'template' => $sepay['template'],
+            'amount' => $depositAmount,
+            'des' => $booking['booking_code'],
+            'showinfo' => 'true',
+            'fullacc' => $sepay['fullacc'] ?? 'true',
+            'holder' => $sepay['account_name'],
+            'store' => $sepay['store'] ?? 'LOTTE HOTEL HANOI',
+        ], '', '&', PHP_QUERY_RFC3986);
+
+        $this->view('client/booking/pay', [
+            'title' => 'Thanh toán cọc SePay - ' . $booking['booking_code'],
+            'booking' => $booking,
+            'sepay' => $sepay,
+            'depositAmount' => $depositAmount,
+            'qrUrl' => $qrUrl,
+            'activeNav' => 'lookup',
+        ], 'client');
+    }
+
+    public function paymentStatus(): void
+    {
+        $code = trim((string)($_GET['code'] ?? ''));
+        if ($code === '') {
+            $this->json(['paid' => false, 'message' => 'Thiếu mã đơn đặt phòng.'], 400);
+        }
+
+        $booking = $this->bookingModel->findByCode($code);
+        if (!$booking) {
+            $this->json(['paid' => false, 'message' => 'Không tìm thấy đơn đặt phòng.'], 404);
+        }
+
+        $isPaid = in_array($booking['payment_status'], ['partially_paid', 'paid'], true)
+            || in_array($booking['booking_status'], ['confirmed', 'checked_in', 'completed'], true);
+
+        // Optional active check via SePay User API when running locally without public webhook
+        if (!$isPaid && $booking['booking_status'] === 'pending_payment' && $booking['payment_method'] === 'online') {
+            $sepay = require BASE_PATH . '/config/sepay.php';
+            if (!empty($sepay['api_token'])) {
+                $this->syncSepayTransactions($booking, $sepay);
+                $booking = $this->bookingModel->findByCode($code) ?? $booking;
+                $isPaid = in_array($booking['payment_status'], ['partially_paid', 'paid'], true)
+                    || in_array($booking['booking_status'], ['confirmed', 'checked_in', 'completed'], true);
+            }
+        }
+
+        $this->json([
+            'paid' => $isPaid,
+            'booking_status' => $booking['booking_status'],
+            'payment_status' => $booking['payment_status'],
+            'redirect_url' => BASE_URL . '/booking/success?code=' . urlencode($booking['booking_code']),
+        ]);
+    }
+
+    public function sepayWebhook(): void
+    {
+        $sepay = require BASE_PATH . '/config/sepay.php';
+        $expectedKey = trim((string)($sepay['webhook_api_key'] ?? ''));
+
+        if ($expectedKey !== '') {
+            $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
+            $providedKey = '';
+            if (preg_match('/^(?:Apikey|Bearer)\s+(.+)$/i', trim($authHeader), $m)) {
+                $providedKey = trim($m[1]);
+            }
+            if ($providedKey === '' || !hash_equals($expectedKey, $providedKey)) {
+                $this->json(['success' => false, 'message' => 'Unauthorized'], 401);
+            }
+        }
+
+        $rawBody = file_get_contents('php://input');
+        $payload = json_decode((string)$rawBody, true);
+        if (!is_array($payload)) {
+            $this->json(['success' => false, 'message' => 'Invalid JSON'], 400);
+        }
+
+        if (($payload['transferType'] ?? '') !== 'in') {
+            $this->json(['success' => true, 'ignored' => true]);
+        }
+
+        $accountNumber = preg_replace('/\D+/', '', (string)($payload['accountNumber'] ?? ''));
+        $expectedAcc = preg_replace('/\D+/', '', (string)($sepay['account_number'] ?? ''));
+        if ($expectedAcc !== '' && $accountNumber !== '' && $accountNumber !== $expectedAcc) {
+            $this->json(['success' => true, 'ignored' => 'account_mismatch']);
+        }
+
+        $searchText = strtoupper(trim((string)($payload['code'] ?? '') . ' ' . (string)($payload['content'] ?? '') . ' ' . (string)($payload['description'] ?? '')));
+        if (!preg_match('/LOTTE\d{10}/', $searchText, $matches)) {
+            $this->json(['success' => true, 'ignored' => 'no_booking_code']);
+        }
+
+        $bookingCode = $matches[0];
+        $amount = (float)($payload['transferAmount'] ?? 0);
+        $ref = trim((string)($payload['referenceCode'] ?? $payload['id'] ?? ''));
+        $gateway = 'SePay · ' . trim((string)($payload['gateway'] ?? $sepay['bank']));
+
+        try {
+            $confirmed = $this->bookingModel->confirmSepayDepositByCode(
+                $bookingCode,
+                $amount,
+                $ref !== '' ? ('SEPAY-' . $ref) : '',
+                $gateway
+            );
+            $this->json(['success' => true, 'confirmed' => $confirmed]);
+        } catch (Throwable $e) {
+            error_log('SePay webhook error: ' . $e->getMessage());
+            $this->json(['success' => false, 'message' => 'Internal error'], 500);
+        }
+    }
+
+    private function syncSepayTransactions(array $booking, array $sepay): void
+    {
+        $token = trim((string)($sepay['api_token'] ?? ''));
+        if ($token === '') {
+            return;
+        }
+
+        $url = 'https://my.sepay.vn/userapi/transactions/list?account_number='
+            . urlencode((string)$sepay['account_number'])
+            . '&limit=20';
+
+        $ctx = stream_context_create([
+            'http' => [
+                'method' => 'GET',
+                'header' => "Authorization: Bearer {$token}\r\nAccept: application/json\r\n",
+                'timeout' => 5,
+            ],
+        ]);
+        $raw = @file_get_contents($url, false, $ctx);
+        if (!is_string($raw) || $raw === '') {
+            return;
+        }
+
+        $data = json_decode($raw, true);
+        $transactions = $data['transactions'] ?? [];
+        if (!is_array($transactions)) {
+            return;
+        }
+
+        $bookingCode = strtoupper((string)$booking['booking_code']);
+        $expectedDeposit = (float)$booking['deposit_amount'] > 0
+            ? (float)$booking['deposit_amount']
+            : (float)$booking['total_amount'];
+
+        foreach ($transactions as $tx) {
+            $amountIn = (float)($tx['amount_in'] ?? 0);
+            $content = strtoupper((string)($tx['transaction_content'] ?? ''));
+            if ($amountIn + 1 >= $expectedDeposit && str_contains($content, $bookingCode)) {
+                $ref = trim((string)($tx['reference_number'] ?? $tx['id'] ?? ''));
+                $this->bookingModel->confirmSepayDepositByCode(
+                    $bookingCode,
+                    $amountIn,
+                    $ref !== '' ? ('SEPAY-' . $ref) : '',
+                    'SePay · ' . ($sepay['bank'] ?? 'TPBank')
+                );
+                break;
+            }
         }
     }
 

@@ -5,10 +5,10 @@
     </div>
 
     <div class="section-header" style="text-align: left; margin-bottom: 40px;">
-        <span class="section-eyebrow">CUSTOMER SERVICE</span>
-        <h1 style="font-size: 36px; margin: 0 0 10px;">Liên Hệ &amp; Hỗ Trợ Đặt Phòng</h1>
+        <span class="section-eyebrow">Hỗ trợ khách hàng</span>
+        <h1 style="font-size: 36px; margin: 0 0 10px;">Liên hệ &amp; hỗ trợ đặt phòng</h1>
         <p class="section-desc" style="margin: 0;">
-            Đội ngũ Chăm sóc Khách hàng của LOTTE HOTEL HANOI luôn sẵn sàng phục vụ 24/7 để hỗ trợ giải đáp mọi thắc mắc của quý khách.
+            Đội ngũ Chăm sóc Khách hàng của LOTTE HOTEL HANOI trực tuyến 24/7 để giải đáp mọi thắc mắc về lưu trú.
         </p>
     </div>
 
@@ -84,7 +84,7 @@
         <!-- CONTACT FORM (STT 33: validate + lưu DB) -->
         <div>
             <div class="checkout-card" style="box-shadow: var(--shadow-sm);">
-                <h3 style="font-size: 20px; margin-bottom: 8px;">Gửi Tin Nhắn Cho Khách Sạn</h3>
+                <h3 style="font-size: 18px; margin-bottom: 8px;">Gửi tin nhắn cho khách sạn</h3>
                 <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 24px;">
                     Điền thông tin vào biểu mẫu dưới đây, chúng tôi sẽ phản hồi quý khách trong thời gian sớm nhất.
                 </p>

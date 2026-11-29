@@ -1,5 +1,5 @@
 <div class="page-heading">
-    <div><span class="eyebrow">HOTEL MANAGEMENT</span><h1>Quản lý khách sạn</h1>
+    <div><span class="eyebrow">Khách sạn</span><h1>Quản lý khách sạn</h1>
         <p class="muted">Quản lý thông tin cơ sở lưu trú và các loại phòng trực thuộc.</p></div>
     <a class="btn-primary" href="<?= BASE_URL ?>/admin/hotels/create">+ Thêm khách sạn</a>
 </div>
@@ -13,14 +13,14 @@
     </form>
 </div>
 <div class="panel booking-table-panel">
-    <div class="panel-heading"><div><span class="eyebrow">HOTEL DIRECTORY</span><h2>Danh sách khách sạn</h2></div><span class="subtle-tag"><?= count($hotels) ?> khách sạn</span></div>
+    <div class="panel-heading"><div><span class="eyebrow">Danh sách cơ sở</span><h2>Danh sách khách sạn</h2></div><span class="subtle-tag"><?= count($hotels) ?> khách sạn</span></div>
     <div class="table-wrap"><table class="booking-management-table">
-        <thead><tr><th>KHÁCH SẠN</th><th>ĐỊA CHỈ</th><th>LIÊN HỆ</th><th>LOẠI PHÒNG</th><th>PHÒNG THỰC TẾ</th><th>TRẠNG THÁI</th><th>THAO TÁC</th></tr></thead>
+        <thead><tr><th>Khách sạn</th><th>Địa chỉ</th><th>Liên hệ</th><th>Loại phòng</th><th>Phòng thực tế</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
         <tbody>
         <?php if (!$hotels): ?><tr><td colspan="7" class="empty-state">Chưa có khách sạn phù hợp.</td></tr>
         <?php else: foreach ($hotels as $hotel): ?>
             <tr>
-                <td><strong><?= htmlspecialchars($hotel['name'], ENT_QUOTES, 'UTF-8') ?></strong><small><?= str_repeat('★', (int)$hotel['star_rating']) ?> · <?= htmlspecialchars($hotel['city'] ?? '', ENT_QUOTES, 'UTF-8') ?></small></td>
+                <td><strong><?= htmlspecialchars($hotel['name'], ENT_QUOTES, 'UTF-8') ?></strong><small><?= (int)$hotel['star_rating'] ?> sao · <?= htmlspecialchars($hotel['city'] ?? '', ENT_QUOTES, 'UTF-8') ?></small></td>
                 <td><?= htmlspecialchars($hotel['address'], ENT_QUOTES, 'UTF-8') ?><small><?= htmlspecialchars($hotel['country'] ?? '', ENT_QUOTES, 'UTF-8') ?></small></td>
                 <td><?= htmlspecialchars($hotel['phone'] ?: '—', ENT_QUOTES, 'UTF-8') ?><small><?= htmlspecialchars($hotel['email'] ?: '—', ENT_QUOTES, 'UTF-8') ?></small></td>
                 <td><?= (int)$hotel['room_type_count'] ?></td><td><?= (int)$hotel['room_count'] ?></td>

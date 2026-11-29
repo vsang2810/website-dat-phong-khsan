@@ -10,7 +10,7 @@ $statusLabels = [
 ];
 ?>
 <div class="page-heading">
-    <div><span class="eyebrow">ROOM INVENTORY</span><h1>Quản lý phòng thực tế</h1>
+    <div><span class="eyebrow">Kho phòng</span><h1>Quản lý phòng thực tế</h1>
     <p class="muted">Theo dõi mã phòng, tầng, loại phòng và tình trạng sử dụng theo đơn đặt phòng.</p></div>
     <a class="btn-primary" href="<?= BASE_URL ?>/admin/rooms/create">+ Thêm phòng</a>
 </div>
@@ -19,7 +19,7 @@ $statusLabels = [
 
 <div class="panel booking-filter-panel">
     <form method="post" action="<?= BASE_URL ?>/admin/rooms" class="simple-filter">
-        <input type="search" name="q" value="<?= $esc($filters['q']) ?>" placeholder="Tìm mã phòng, hạng phòng, ghi chú...">
+        <input type="search" name="q" value="<?= $esc($filters['q']) ?>" placeholder="Tìm mã phòng, hạng phòng, ghi chú">
         <select name="room_type_id"><option value="">Tất cả hạng phòng</option>
             <?php foreach ($roomTypes as $type): ?><option value="<?= (int)$type['id'] ?>" <?= $filters['room_type_id']===(string)$type['id']?'selected':'' ?>><?= $esc($type['name']) ?></option><?php endforeach; ?>
         </select>
@@ -33,9 +33,9 @@ $statusLabels = [
 </div>
 
 <div class="panel booking-table-panel">
-    <div class="panel-heading"><div><span class="eyebrow">ROOM LIST</span><h2>Danh sách phòng</h2></div><span class="subtle-tag"><?= count($rooms) ?> phòng</span></div>
+    <div class="panel-heading"><div><span class="eyebrow">Danh sách phòng</span><h2>Phòng thực tế</h2></div><span class="subtle-tag"><?= count($rooms) ?> phòng</span></div>
     <div class="table-wrap"><table class="booking-management-table">
-        <thead><tr><th>MÃ PHÒNG</th><th>HẠNG PHÒNG</th><th>TẦNG</th><th>TÌNH TRẠNG</th><th>ĐƠN ĐANG LIÊN QUAN</th><th>THAO TÁC</th></tr></thead>
+        <thead><tr><th>Mã phòng</th><th>Hạng phòng</th><th>Tầng</th><th>Tình trạng</th><th>Đơn đang liên quan</th><th>Thao tác</th></tr></thead>
         <tbody>
         <?php if (!$rooms): ?><tr><td colspan="6" class="empty-state">Chưa có phòng phù hợp. Hãy thêm phòng thực tế đầu tiên.</td></tr>
         <?php else: foreach ($rooms as $room): $ds=$statusLabels[$room['display_status']] ?? $statusLabels[$room['status']]; ?>

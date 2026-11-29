@@ -40,4 +40,16 @@ final class Wishlist extends Model
         $stmt->execute(['user_id' => $userId, 'room_type_id' => $roomTypeId]);
         return (bool)$stmt->fetchColumn();
     }
+
+    public function countByUser(int $userId): int
+    {
+        $stmt = $this->db->prepare(
+            "SELECT COUNT(*)
+             FROM wishlists w
+             INNER JOIN room_types rt ON rt.id = w.room_type_id
+             WHERE w.user_id = :user_id AND rt.status = 'active'"
+        );
+        $stmt->execute(['user_id' => $userId]);
+        return (int)$stmt->fetchColumn();
+    }
 }

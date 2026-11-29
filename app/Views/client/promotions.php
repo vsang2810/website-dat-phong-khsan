@@ -27,7 +27,7 @@
                             Mã: <?= htmlspecialchars($promo['code']) ?>
                         </span>
                         <div style="text-align: right;">
-                            <span class="tabular-nums" style="font-size: 24px; font-weight: 600; color: var(--primary); font-family: var(--font-serif);">
+                            <span class="tabular-nums" style="font-size: 22px; font-weight: 600; color: var(--primary);">
                                 <?= $promo['discount_type'] === 'percentage' ? '-' . (int)$promo['discount_value'] . '%' : '-' . number_format((float)$promo['discount_value'], 0, ',', '.') . ' ₫' ?>
                             </span>
                         </div>

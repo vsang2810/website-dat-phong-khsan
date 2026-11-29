@@ -151,11 +151,13 @@ final class ClientRoomController extends Controller
 
         $userId = (int)Auth::id();
         $isAdded = $this->wishlistModel->toggle($userId, $roomTypeId);
+        $count = $this->wishlistModel->countByUser($userId);
 
         $this->json([
             'success' => true,
             'is_wishlisted' => $isAdded,
-            'message' => $isAdded ? 'Đã thêm vào danh sách yêu thích!' : 'Đã xóa khỏi danh sách yêu thích.',
+            'count' => $count,
+            'message' => $isAdded ? 'Đã thêm vào danh sách yêu thích.' : 'Đã xóa khỏi danh sách yêu thích.',
         ]);
     }
 }

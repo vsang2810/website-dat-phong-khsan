@@ -3,8 +3,8 @@ $esc = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'
 $statusLabels = ['active'=>['Đang hoạt động','status-confirmed'],'inactive'=>['Ngừng hoạt động','status-pending_payment'],'blocked'=>['Đã khóa','status-cancelled']];
 ?>
 <div class="page-heading">
- <div><span class="eyebrow">CUSTOMER MANAGEMENT</span><h1>Quản lý khách hàng</h1><p class="muted">Tra cứu hồ sơ, theo dõi lịch sử đặt phòng và quản lý trạng thái tài khoản.</p></div>
- <div class="heading-date"><span>TỔNG KHÁCH HÀNG</span><strong><?= number_format($result['total']) ?> tài khoản</strong></div>
+ <div><span class="eyebrow">Khách hàng</span><h1>Quản lý khách hàng</h1><p class="muted">Tra cứu hồ sơ, theo dõi lịch sử đặt phòng và quản lý trạng thái tài khoản.</p></div>
+ <div class="heading-date"><span>Tổng khách hàng</span><strong><?= number_format($result['total']) ?> tài khoản</strong></div>
 </div>
 <?php foreach(['success'=>'alert-success','error'=>'alert-error'] as $k=>$class): if(!empty($_SESSION['flash_'.$k])): ?><div class="<?= $class ?>"><?= $esc($_SESSION['flash_'.$k]) ?></div><?php unset($_SESSION['flash_'.$k]); endif; endforeach; ?>
 <div class="panel booking-filter-panel">
@@ -15,8 +15,8 @@ $statusLabels = ['active'=>['Đang hoạt động','status-confirmed'],'inactive
  </form>
 </div>
 <div class="panel booking-table-panel">
- <div class="panel-heading"><div><span class="eyebrow">CUSTOMER DIRECTORY</span><h2>Danh sách tài khoản khách hàng</h2></div><span class="subtle-tag">Trang <?= $result['page'] ?> / <?= $result['pages'] ?></span></div>
- <div class="table-wrap"><table class="booking-management-table"><thead><tr><th>KHÁCH HÀNG</th><th>LIÊN HỆ</th><th>SỐ ĐƠN</th><th>GIÁ TRỊ ĐẶT PHÒNG</th><th>TRẠNG THÁI</th><th>THAO TÁC</th></tr></thead><tbody>
+ <div class="panel-heading"><div><span class="eyebrow">Danh bạ khách hàng</span><h2>Danh sách tài khoản khách hàng</h2></div><span class="subtle-tag">Trang <?= $result['page'] ?> / <?= $result['pages'] ?></span></div>
+ <div class="table-wrap"><table class="booking-management-table"><thead><tr><th>Khách hàng</th><th>Liên hệ</th><th>Số đơn</th><th>Giá trị đặt phòng</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>
  <?php if(!$result['items']): ?><tr><td colspan="6" class="empty-state">Chưa tìm thấy tài khoản khách hàng phù hợp.</td></tr><?php else: foreach($result['items'] as $c): $s=$statusLabels[$c['status']]??$statusLabels['inactive']; ?>
  <tr>
   <td><strong><?= $esc($c['full_name']) ?></strong><small>Tham gia <?= date('d/m/Y',strtotime($c['created_at'])) ?></small></td>

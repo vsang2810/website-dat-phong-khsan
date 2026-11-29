@@ -8,7 +8,7 @@ $dateValue = static function (string $key, string $default): string {
 ?>
 <div class="page-heading">
     <div>
-        <span class="eyebrow">PROMOTION CONFIGURATION</span>
+        <span class="eyebrow">Cấu hình khuyến mãi</span>
         <h1><?= $promotion ? 'Cập nhật mã khuyến mãi' : 'Thêm mã khuyến mãi' ?></h1>
         <p class="muted">Thiết lập mã, mức giảm, điều kiện áp dụng và thời gian chạy chương trình.</p>
     </div>

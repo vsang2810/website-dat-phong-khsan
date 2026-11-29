@@ -6,7 +6,7 @@ $expiredPromotions = count(array_filter($promotions, static fn(array $promotion)
 ?>
 <div class="page-heading">
     <div>
-        <span class="eyebrow">PROMOTION MANAGEMENT</span>
+        <span class="eyebrow">Khuyến mãi</span>
         <h1>Quản lý khuyến mãi</h1>
         <p class="muted">Tạo mã giảm giá, theo dõi lượt sử dụng và bật/tắt chương trình trên website.</p>
     </div>
@@ -22,24 +22,24 @@ $expiredPromotions = count(array_filter($promotions, static fn(array $promotion)
     <?php unset($_SESSION['flash_error']); ?>
 <?php endif; ?>
 
-<div class="stats-grid" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 20px;">
+<div class="stats-grid" style="margin-bottom: 20px;">
     <div class="stat-card">
-        <div class="stat-top"><span>Tổng mã khuyến mãi</span><span class="stat-icon sand">◇</span></div>
+        <div class="stat-top"><span>Tổng mã khuyến mãi</span></div>
         <strong class="stat-value"><?= $totalPromotions ?> <small>mã</small></strong>
         <div class="stat-foot">Đang được quản lý</div>
     </div>
     <div class="stat-card">
-        <div class="stat-top"><span>Đang hoạt động</span><span class="stat-icon mint">✓</span></div>
-        <strong class="stat-value" style="color: #23845b;"><?= $activePromotions ?> <small>mã</small></strong>
+        <div class="stat-top"><span>Đang hoạt động</span></div>
+        <strong class="stat-value" style="color: var(--success);"><?= $activePromotions ?> <small>mã</small></strong>
         <div class="stat-foot">Khách có thể áp dụng</div>
     </div>
     <div class="stat-card">
-        <div class="stat-top"><span>Tạm ngừng</span><span class="stat-icon peach">×</span></div>
-        <strong class="stat-value" style="color: #b45f5f;"><?= $inactivePromotions ?> <small>mã</small></strong>
+        <div class="stat-top"><span>Tạm ngừng</span></div>
+        <strong class="stat-value" style="color: var(--danger);"><?= $inactivePromotions ?> <small>mã</small></strong>
         <div class="stat-foot">Không hiển thị cho khách</div>
     </div>
     <div class="stat-card">
-        <div class="stat-top"><span>Hết hạn / hết lượt</span><span class="stat-icon lavender">!</span></div>
+        <div class="stat-top"><span>Hết hạn / hết lượt</span></div>
         <strong class="stat-value"><?= $expiredPromotions ?> <small>mã</small></strong>
         <div class="stat-foot">Cần kiểm tra lại chương trình</div>
     </div>
@@ -47,7 +47,7 @@ $expiredPromotions = count(array_filter($promotions, static fn(array $promotion)
 
 <div class="panel booking-filter-panel">
     <form method="post" action="<?= BASE_URL ?>/admin/promotions" class="simple-filter">
-        <input type="search" name="q" value="<?= htmlspecialchars($keyword, ENT_QUOTES, 'UTF-8') ?>" placeholder="Tìm theo mã, tên hoặc mô tả...">
+        <input type="search" name="q" value="<?= htmlspecialchars($keyword, ENT_QUOTES, 'UTF-8') ?>" placeholder="Tìm theo mã, tên hoặc mô tả">
         <select name="status" aria-label="Lọc trạng thái">
             <option value="">Tất cả trạng thái</option>
             <option value="active" <?= $status === 'active' ? 'selected' : '' ?>>Đang bật</option>
@@ -61,7 +61,7 @@ $expiredPromotions = count(array_filter($promotions, static fn(array $promotion)
 <div class="panel booking-table-panel">
     <div class="panel-heading">
         <div>
-            <span class="eyebrow">VOUCHER LIST</span>
+            <span class="eyebrow">Danh sách mã</span>
             <h2>Danh sách mã giảm giá</h2>
         </div>
         <span class="subtle-tag"><?= $totalPromotions ?> mã</span>
@@ -71,13 +71,13 @@ $expiredPromotions = count(array_filter($promotions, static fn(array $promotion)
         <table class="booking-management-table">
             <thead>
             <tr>
-                <th>MÃ / TÊN CHƯƠNG TRÌNH</th>
-                <th>MỨC GIẢM</th>
-                <th>ĐIỀU KIỆN</th>
-                <th>THỜI GIAN</th>
-                <th>LƯỢT DÙNG</th>
-                <th>TRẠNG THÁI</th>
-                <th style="text-align: right;">THAO TÁC</th>
+                <th>Mã / Tên chương trình</th>
+                <th>Mức giảm</th>
+                <th>Điều kiện</th>
+                <th>Thời gian</th>
+                <th>Lượt dùng</th>
+                <th>Trạng thái</th>
+                <th style="text-align: right;">Thao tác</th>
             </tr>
             </thead>
             <tbody>

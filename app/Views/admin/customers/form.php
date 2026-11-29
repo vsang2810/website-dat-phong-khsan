@@ -1,5 +1,5 @@
 <?php $esc=static fn($v):string=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8'); ?>
-<div class="page-heading"><div><span class="eyebrow">EDIT CUSTOMER</span><h1>Cập nhật khách hàng</h1><p class="muted">Chỉnh sửa thông tin hồ sơ tài khoản khách hàng.</p></div><a class="btn-reset" href="<?= BASE_URL ?>/admin/customers/show?id=<?= (int)$customer['id'] ?>">← Quay lại</a></div>
+<div class="page-heading"><div><span class="eyebrow">Chỉnh sửa khách hàng</span><h1>Cập nhật khách hàng</h1><p class="muted">Chỉnh sửa thông tin hồ sơ tài khoản khách hàng.</p></div><a class="btn-reset" href="<?= BASE_URL ?>/admin/customers/show?id=<?= (int)$customer['id'] ?>">← Quay lại</a></div>
 <?php if(!empty($_SESSION['flash_error'])): ?><div class="alert-error"><?= $esc($_SESSION['flash_error']) ?></div><?php unset($_SESSION['flash_error']); endif; ?>
 <form class="panel management-form" method="post" action="<?= BASE_URL ?>/admin/customers/update">
 <input type="hidden" name="_csrf" value="<?= $esc(Csrf::token()) ?>"><input type="hidden" name="id" value="<?= (int)$customer['id'] ?>">

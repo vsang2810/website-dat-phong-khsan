@@ -1,7 +1,7 @@
 <?php $v = static fn(string $key, string $default = ''): string => htmlspecialchars((string)($roomType[$key] ?? $default), ENT_QUOTES, 'UTF-8'); ?>
 <div class="page-heading">
     <div>
-        <span class="eyebrow">ROOM CATEGORY CONFIGURATION</span>
+        <span class="eyebrow">Cấu hình hạng phòng</span>
         <h1><?= $roomType ? 'Cập nhật hạng phòng' : 'Thêm hạng phòng mới' ?></h1>
         <p class="muted">
             Thiết lập tên hạng phòng, sức chứa, diện tích, loại giường và giá niêm yết cho khách sạn <?= htmlspecialchars($hotel['name'] ?? 'LOTTE HOTEL HANOI') ?>.

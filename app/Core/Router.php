@@ -24,7 +24,9 @@ final class Router
     public function dispatch(string $method, string $uri): void
     {
         $path = parse_url($uri, PHP_URL_PATH) ?: '/';
-        $basePath = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
+        $basePath = defined('BASE_URL')
+            ? BASE_URL
+            : rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
 
         if ($basePath !== '' && $basePath !== '/' && str_starts_with($path, $basePath)) {
             $path = substr($path, strlen($basePath)) ?: '/';

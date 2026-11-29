@@ -27,6 +27,15 @@ final class HomeController extends Controller
         $promotions = $this->promotionModel->allActive();
         $reviews = $this->reviewModel->getFeaturedReviews(4);
 
+        $userId = Auth::id();
+        if ($userId) {
+            $wishlistModel = new Wishlist();
+            foreach ($featuredRooms as &$fr) {
+                $fr['is_wishlisted'] = $wishlistModel->isWishlisted($userId, (int)$fr['id']);
+            }
+            unset($fr);
+        }
+
         $this->view('client/home', [
             'title' => 'Khách sạn 5 sao sang trọng tại Hà Nội',
             'hotel' => $mainHotel,

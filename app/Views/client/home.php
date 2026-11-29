@@ -76,6 +76,9 @@
                     <div class="room-image-wrap">
                         <img src="<?= htmlspecialchars(asset_url($room['thumbnail'] ?? '')) ?>" alt="<?= htmlspecialchars($room['name']) ?>" class="room-image" onerror="this.src='<?= htmlspecialchars(asset_url('assets/images/hotel-banner.png')) ?>'">
                         <span class="room-badge-avail">Còn phòng trống</span>
+                        <button type="button" class="room-wishlist-btn js-wishlist-btn <?= !empty($room['is_wishlisted']) ? 'active' : '' ?>" data-room-type-id="<?= (int)$room['id'] ?>" title="<?= !empty($room['is_wishlisted']) ? 'Đã lưu yêu thích' : 'Lưu vào yêu thích' ?>" aria-label="Lưu vào yêu thích">
+                            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+                        </button>
                         <div class="room-price-badge">
                             Từ <strong class="tabular-nums"><?= number_format((float)$room['base_price'], 0, ',', '.') ?> ₫</strong> / đêm
                         </div>
@@ -268,8 +271,10 @@
         <div class="reviews-grid">
             <?php foreach ($reviews as $rev): ?>
                 <div class="review-card">
-                    <div class="review-stars" aria-label="<?= (int)$rev['rating'] ?> trên 5 sao">
-                        <?= str_repeat('★', (int)$rev['rating']) . str_repeat('☆', 5 - (int)$rev['rating']) ?>
+                    <div class="review-stars" style="display:flex;align-items:center;gap:2px;color:var(--gold);" aria-label="<?= (int)$rev['rating'] ?> trên 5 sao">
+                        <?php for ($s = 0; $s < (int)$rev['rating']; $s++): ?>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                        <?php endfor; ?>
                     </div>
                     <p class="review-text">“<?= htmlspecialchars($rev['comment'] ?? 'Dịch vụ chu đáo, phòng sạch sẽ và yên tĩnh.') ?>”</p>
                     <div class="review-author">
