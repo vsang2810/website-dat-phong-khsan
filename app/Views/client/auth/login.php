@@ -18,7 +18,10 @@
             </div>
 
             <div class="form-group" style="margin-bottom: 20px;">
-                <label class="form-label" for="loginPassword">Mật khẩu</label>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                    <label class="form-label" for="loginPassword" style="margin-bottom: 0;">Mật khẩu</label>
+                    <a href="<?= BASE_URL ?>/forgot-password" style="font-size: 12px; color: var(--primary); font-weight: 600;">Quên mật khẩu?</a>
+                </div>
                 <input type="password" name="password" id="loginPassword" class="form-control" placeholder="Nhập mật khẩu" required autocomplete="current-password">
             </div>
 

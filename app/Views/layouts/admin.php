@@ -50,6 +50,18 @@
                 <span class="nav-icon"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg></span>
                 <span>Khuyến mãi</span>
             </a>
+            <a class="nav-link <?= ($activeMenu ?? '') === 'services' ? 'active' : '' ?>" href="<?= BASE_URL ?>/admin/services">
+                <span class="nav-icon"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h18"/><path d="M5 11V7a7 7 0 0 1 14 0v4"/><path d="M12 4v3"/><path d="M3 15h18"/><path d="M7 15v4"/><path d="M17 15v4"/></svg></span>
+                <span>Dịch vụ</span>
+            </a>
+            <a class="nav-link <?= ($activeMenu ?? '') === 'reviews' ? 'active' : '' ?>" href="<?= BASE_URL ?>/admin/reviews">
+                <span class="nav-icon"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>
+                <span>Đánh giá</span>
+            </a>
+            <a class="nav-link <?= ($activeMenu ?? '') === 'contacts' ? 'active' : '' ?>" href="<?= BASE_URL ?>/admin/contacts">
+                <span class="nav-icon"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+                <span>Hộp thư liên hệ</span>
+            </a>
         </nav>
         <div class="sidebar-bottom">
             <div class="sidebar-label">Hệ thống</div>

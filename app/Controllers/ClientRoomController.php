@@ -102,6 +102,7 @@ final class ClientRoomController extends Controller
 
         $userId = Auth::id();
         $isWishlisted = $userId ? $this->wishlistModel->isWishlisted($userId, $id) : false;
+        $eligibleReviewBookings = $userId ? $this->reviewModel->getEligibleBookingsForUserRoomType((int)$userId, $id) : [];
 
         $this->view('client/rooms/detail', [
             'title' => $room['name'] . ' - LOTTE HOTEL HANOI',
@@ -112,10 +113,34 @@ final class ClientRoomController extends Controller
             'availableCount' => $availableCount,
             'nextAvailableDates' => $nextAvailableDates,
             'reviews' => $reviews,
+            'eligibleReviewBookings' => $eligibleReviewBookings,
             'similarRooms' => $similarRooms,
             'isWishlisted' => $isWishlisted,
             'activeNav' => 'rooms',
         ], 'client');
+    }
+
+    public function submitReview(): void
+    {
+        Auth::requireCustomer();
+        $roomTypeId = max(0, (int)($_POST['room_type_id'] ?? 0));
+        if (!Csrf::verify($_POST['_csrf'] ?? null)) {
+            $_SESSION['flash_error'] = 'Phiên làm việc không hợp lệ. Vui lòng thử lại.';
+            $this->redirect($roomTypeId > 0 ? '/room-detail?id=' . $roomTypeId . '#reviews' : '/rooms');
+        }
+
+        $bookingId = max(0, (int)($_POST['booking_id'] ?? 0));
+        $rating = (int)($_POST['rating'] ?? 5);
+        $comment = trim((string)($_POST['comment'] ?? ''));
+
+        try {
+            $this->reviewModel->create($bookingId, (int)Auth::id(), $roomTypeId, $rating, $comment);
+            $_SESSION['flash_success'] = 'Cảm ơn quý khách! Đánh giá đã được gửi và đang chờ quản trị viên duyệt hiển thị.';
+        } catch (Throwable $e) {
+            $_SESSION['flash_error'] = $e->getMessage();
+        }
+
+        $this->redirect('/room-detail?id=' . $roomTypeId . '#reviews');
     }
 
     public function checkAvailability(): void

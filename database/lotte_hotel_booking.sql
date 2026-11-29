@@ -347,4 +347,15 @@ INSERT IGNORE INTO chat_messages (id,conversation_id,sender_id,sender_type,messa
 (2,1,1,'admin','Xin chào quý khách! Khách sạn có thể hỗ trợ quý khách.',1),
 (3,1,2,'customer','Khách sạn có phục vụ ăn sáng không?',0);
 
+ CREATE TABLE IF NOT EXISTS password_resets (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ email VARCHAR(150) NOT NULL,
+ token_hash VARCHAR(255) NOT NULL,
+ expires_at DATETIME NOT NULL,
+ used_at DATETIME NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ INDEX idx_password_resets_email (email),
+ INDEX idx_password_resets_expires (expires_at)
+) ENGINE=InnoDB;
+
 -- Password cho admin chưa được gán. Xem README để tạo hash an toàn bằng PHP.

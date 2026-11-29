@@ -100,6 +100,56 @@
             </div>
         </div>
 
+        <div class="wide" style="border: 1px dashed var(--line); border-radius: 8px; padding: 18px; background: #fafafa; margin-bottom: 12px;">
+            <span style="font-weight: 700; font-size: 13px; display: block; margin-bottom: 10px;">Thư viện nhiều ảnh phụ (Gallery hiển thị ở Chi tiết phòng)</span>
+
+            <?php if (!empty($galleryImages)): ?>
+                <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; margin-bottom: 14px;">
+                    <?php foreach ($galleryImages as $gImg): ?>
+                        <label style="border: 1px solid var(--line); border-radius: 6px; padding: 6px; background: #fff; display: flex; flex-direction: column; gap: 6px; cursor: pointer;">
+                            <img src="<?= htmlspecialchars(asset_url($gImg['image_url']), ENT_QUOTES, 'UTF-8') ?>" alt="Gallery" style="width: 100%; height: 80px; object-fit: cover; border-radius: 4px;">
+                            <span style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--danger);">
+                                <input type="checkbox" name="delete_image_ids[]" value="<?= (int)$gImg['id'] ?>">
+                                Xóa ảnh này
+                            </span>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+                <label style="display: block;">
+                    <span style="font-size: 12px; color: var(--ink);">Tải lên nhiều ảnh phụ cùng lúc:</span>
+                    <input type="file" name="gallery_files[]" accept="image/*" multiple style="padding: 6px; border: 1px solid var(--line); border-radius: 4px; width: 100%; background: #fff;">
+                </label>
+                <label style="display: block;">
+                    <span style="font-size: 12px; color: var(--muted);">Hoặc dán danh sách URL/đường dẫn ảnh (mỗi dòng 1 ảnh):</span>
+                    <textarea name="gallery_urls" rows="2" placeholder="assets/images/rooms/deluxe-2.jpg&#10;https://..." style="width: 100%;"></textarea>
+                </label>
+            </div>
+        </div>
+
+        <div class="wide" style="border: 1px solid var(--line); border-radius: 8px; padding: 18px; background: #fafafa; margin-bottom: 12px;">
+            <span style="font-weight: 700; font-size: 13px; display: block; margin-bottom: 10px;">Tiện ích của hạng phòng</span>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px;">
+                <?php
+                $selectedSet = array_flip(array_map('intval', $selectedAmenityIds ?? []));
+                foreach (($allAmenities ?? []) as $am):
+                    $checked = isset($selectedSet[(int)$am['id']]);
+                ?>
+                    <label style="display: flex; align-items: flex-start; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer;">
+                        <input type="checkbox" name="amenity_ids[]" value="<?= (int)$am['id'] ?>" <?= $checked ? 'checked' : '' ?> style="margin-top: 2px;">
+                        <div>
+                            <strong style="display: block; font-size: 13px;"><?= htmlspecialchars((string)$am['name'], ENT_QUOTES, 'UTF-8') ?></strong>
+                            <?php if (!empty($am['description'])): ?>
+                                <small style="color: var(--muted); font-size: 11px;"><?= htmlspecialchars((string)$am['description'], ENT_QUOTES, 'UTF-8') ?></small>
+                            <?php endif; ?>
+                        </div>
+                    </label>
+                <?php endforeach; ?>
+            </div>
+        </div>
+
         <label class="wide">
             <span>Mô tả chi tiết hạng phòng</span>
             <textarea name="description" rows="4" placeholder="Mô tả phong cách kiến trúc, không gian phòng, tầm nhìn và các tiện ích nổi bật..."><?= $v('description') ?></textarea>

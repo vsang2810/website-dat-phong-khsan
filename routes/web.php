@@ -13,6 +13,7 @@ $router->post('/contact', [HomeController::class, 'submitContact']);
 $router->get('/rooms', [ClientRoomController::class, 'index']);
 $router->post('/rooms', [ClientRoomController::class, 'index']);
 $router->get('/room-detail', [ClientRoomController::class, 'detail']);
+$router->post('/reviews/store', [ClientRoomController::class, 'submitReview']);
 $router->get('/api/check-availability', [ClientRoomController::class, 'checkAvailability']);
 $router->post('/api/wishlist-toggle', [ClientRoomController::class, 'toggleWishlist']);
 
@@ -33,6 +34,10 @@ $router->post('/api/sepay/webhook', [ClientBookingController::class, 'sepayWebho
 // Client Auth & Account
 $router->get('/login', [ClientAuthController::class, 'showLogin']);
 $router->post('/login', [ClientAuthController::class, 'login']);
+$router->get('/forgot-password', [ClientAuthController::class, 'showForgotPassword']);
+$router->post('/forgot-password', [ClientAuthController::class, 'sendResetLink']);
+$router->get('/reset-password', [ClientAuthController::class, 'showResetPassword']);
+$router->post('/reset-password', [ClientAuthController::class, 'resetPassword']);
 $router->get('/register', [ClientAuthController::class, 'showRegister']);
 $router->post('/register', [ClientAuthController::class, 'register']);
 $router->post('/logout', [ClientAuthController::class, 'logout']);
@@ -102,3 +107,22 @@ $router->post('/admin/promotions/store', [PromotionController::class, 'store']);
 $router->get('/admin/promotions/edit', [PromotionController::class, 'edit']);
 $router->post('/admin/promotions/update', [PromotionController::class, 'update']);
 $router->post('/admin/promotions/toggle', [PromotionController::class, 'toggle']);
+
+$router->get('/admin/services', [ServiceController::class, 'index']);
+$router->post('/admin/services', [ServiceController::class, 'index']);
+$router->get('/admin/services/create', [ServiceController::class, 'create']);
+$router->post('/admin/services/store', [ServiceController::class, 'store']);
+$router->get('/admin/services/edit', [ServiceController::class, 'edit']);
+$router->post('/admin/services/update', [ServiceController::class, 'update']);
+$router->post('/admin/services/toggle', [ServiceController::class, 'toggle']);
+
+$router->get('/admin/reviews', [ReviewController::class, 'index']);
+$router->post('/admin/reviews', [ReviewController::class, 'index']);
+$router->post('/admin/reviews/status', [ReviewController::class, 'status']);
+$router->post('/admin/reviews/delete', [ReviewController::class, 'delete']);
+
+$router->get('/admin/contacts', [ContactController::class, 'index']);
+$router->post('/admin/contacts', [ContactController::class, 'index']);
+$router->get('/admin/contacts/show', [ContactController::class, 'show']);
+$router->post('/admin/contacts/reply', [ContactController::class, 'reply']);
+$router->post('/admin/contacts/status', [ContactController::class, 'status']);

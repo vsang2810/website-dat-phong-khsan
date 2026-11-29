@@ -41,6 +41,9 @@ final class RoomTypeController extends Controller
             'activeMenu' => 'room-types',
             'roomType' => null,
             'availableRoomCount' => 1,
+            'allAmenities' => $this->roomTypeModel->allAmenities(),
+            'selectedAmenityIds' => [],
+            'galleryImages' => [],
             'hotel' => $hotel,
             'formAction' => BASE_URL . '/admin/room-types/store',
         ]);
@@ -65,6 +68,9 @@ final class RoomTypeController extends Controller
             'activeMenu' => 'room-types',
             'roomType' => $roomType,
             'availableRoomCount' => $this->roomTypeModel->getAvailableRoomCount($id),
+            'allAmenities' => $this->roomTypeModel->allAmenities(),
+            'selectedAmenityIds' => $this->roomTypeModel->getAmenityIds($id),
+            'galleryImages' => $this->roomTypeModel->getGalleryImages($id),
             'hotel' => $hotel,
             'formAction' => BASE_URL . '/admin/room-types/update',
         ]);
@@ -144,7 +150,11 @@ final class RoomTypeController extends Controller
                 $this->roomTypeModel->adjustAvailableRooms($savedId, $targetAvailable);
             }
 
-            // Sync with room_images table
+            // Sync amenities
+            $amenityIds = is_array($_POST['amenity_ids'] ?? null) ? $_POST['amenity_ids'] : [];
+            $this->roomTypeModel->syncAmenities($savedId, $amenityIds);
+
+            // Sync with room_images table (thumbnail)
             if ($thumbnail !== '') {
                 $db = Database::connection();
                 $checkImg = $db->prepare("SELECT id FROM room_images WHERE room_type_id = :type_id AND is_thumbnail = 1 LIMIT 1");
@@ -156,6 +166,46 @@ final class RoomTypeController extends Controller
                 } else {
                     $insImg = $db->prepare("INSERT INTO room_images (room_type_id, image_url, is_thumbnail) VALUES (:type_id, :url, 1)");
                     $insImg->execute(['type_id' => $savedId, 'url' => $thumbnail]);
+                }
+            }
+
+            // Delete selected gallery images
+            if (!empty($_POST['delete_image_ids']) && is_array($_POST['delete_image_ids'])) {
+                $this->roomTypeModel->deleteGalleryImages($savedId, $_POST['delete_image_ids']);
+            }
+
+            // Upload multiple gallery images
+            if (!empty($_FILES['gallery_files']['name']) && is_array($_FILES['gallery_files']['name'])) {
+                $targetDir = BASE_PATH . '/public/assets/images/rooms';
+                if (!is_dir($targetDir)) {
+                    mkdir($targetDir, 0777, true);
+                }
+                $allowed = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
+                foreach ($_FILES['gallery_files']['name'] as $idx => $origName) {
+                    if ($origName === '' || ($_FILES['gallery_files']['error'][$idx] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+                        continue;
+                    }
+                    $ext = strtolower(pathinfo((string)$origName, PATHINFO_EXTENSION));
+                    if (!in_array($ext, $allowed, true)) {
+                        continue;
+                    }
+                    $tmpName = $_FILES['gallery_files']['tmp_name'][$idx];
+                    $safeName = 'room_' . $savedId . '_gal_' . uniqid() . '.' . $ext;
+                    if (move_uploaded_file($tmpName, $targetDir . '/' . $safeName)) {
+                        $this->roomTypeModel->addGalleryImage($savedId, 'assets/images/rooms/' . $safeName);
+                    }
+                }
+            }
+
+            // Add gallery image URLs (one per line)
+            $galleryUrlsRaw = trim((string)($_POST['gallery_urls'] ?? ''));
+            if ($galleryUrlsRaw !== '') {
+                $lines = preg_split('/\r\n|\r|\n/', $galleryUrlsRaw) ?: [];
+                foreach ($lines as $line) {
+                    $line = trim($line);
+                    if ($line !== '') {
+                        $this->roomTypeModel->addGalleryImage($savedId, $line);
+                    }
                 }
             }
 

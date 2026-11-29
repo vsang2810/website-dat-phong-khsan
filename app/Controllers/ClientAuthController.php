@@ -231,4 +231,105 @@ final class ClientAuthController extends Controller
         Auth::logout();
         $this->redirect('/');
     }
+
+    public function showForgotPassword(): void
+    {
+        if (Auth::check()) {
+            $this->redirect(Auth::isAdmin() ? '/admin' : '/account');
+        }
+
+        $devResetLink = $_SESSION['dev_reset_link'] ?? null;
+        unset($_SESSION['dev_reset_link']);
+
+        $this->view('client/auth/forgot', [
+            'title' => 'Quên mật khẩu - LOTTE HOTEL HANOI',
+            'activeNav' => 'auth',
+            'devResetLink' => $devResetLink,
+        ], 'client');
+    }
+
+    public function sendResetLink(): void
+    {
+        if (!Csrf::verify($_POST['_csrf'] ?? null)) {
+            $_SESSION['flash_error'] = 'Phiên làm việc không hợp lệ. Vui lòng thử lại.';
+            $this->redirect('/forgot-password');
+        }
+
+        $email = trim((string)($_POST['email'] ?? ''));
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $_SESSION['flash_error'] = 'Vui lòng nhập địa chỉ email hợp lệ.';
+            $this->redirect('/forgot-password');
+        }
+
+        try {
+            $rawToken = $this->customerModel->createPasswordResetToken($email);
+            if ($rawToken !== null) {
+                $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+                $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+                $resetUrl = $scheme . '://' . $host . BASE_URL . '/reset-password?token=' . urlencode($rawToken);
+
+                $isLocal = str_contains($host, 'localhost') || str_contains($host, '127.0.0.1');
+                if ($isLocal) {
+                    $_SESSION['dev_reset_link'] = $resetUrl;
+                } else {
+                    @mail(
+                        $email,
+                        'Đặt lại mật khẩu - LOTTE HOTEL HANOI',
+                        "Nhấn vào liên kết sau để đặt lại mật khẩu (hết hạn sau 30 phút):\n\n" . $resetUrl
+                    );
+                }
+            }
+
+            $_SESSION['flash_success'] = 'Nếu email tồn tại trong hệ thống, liên kết đặt lại mật khẩu đã được tạo (hiệu lực 30 phút).';
+        } catch (Throwable $e) {
+            error_log('Forgot password error: ' . $e->getMessage());
+            $_SESSION['flash_error'] = 'Không thể xử lý yêu cầu lúc này. Vui lòng thử lại.';
+        }
+
+        $this->redirect('/forgot-password');
+    }
+
+    public function showResetPassword(): void
+    {
+        $token = trim((string)($_GET['token'] ?? ''));
+        $record = $this->customerModel->verifyPasswordResetToken($token);
+
+        $this->view('client/auth/reset', [
+            'title' => 'Đặt lại mật khẩu - LOTTE HOTEL HANOI',
+            'activeNav' => 'auth',
+            'token' => $token,
+            'isValidToken' => $record !== null,
+        ], 'client');
+    }
+
+    public function resetPassword(): void
+    {
+        if (!Csrf::verify($_POST['_csrf'] ?? null)) {
+            $_SESSION['flash_error'] = 'Phiên làm việc không hợp lệ. Vui lòng thử lại.';
+            $this->redirect('/forgot-password');
+        }
+
+        $token = trim((string)($_POST['token'] ?? ''));
+        $password = (string)($_POST['password'] ?? '');
+        $confirm = (string)($_POST['password_confirmation'] ?? '');
+
+        if (strlen($password) < 6) {
+            $_SESSION['flash_error'] = 'Mật khẩu mới phải có ít nhất 6 ký tự.';
+            $this->redirect('/reset-password?token=' . urlencode($token));
+        }
+
+        if ($password !== $confirm) {
+            $_SESSION['flash_error'] = 'Xác nhận mật khẩu mới không khớp.';
+            $this->redirect('/reset-password?token=' . urlencode($token));
+        }
+
+        try {
+            $this->customerModel->resetPasswordWithToken($token, $password);
+            $_SESSION['flash_success'] = 'Đặt lại mật khẩu thành công! Quý khách có thể đăng nhập bằng mật khẩu mới.';
+            $this->redirect('/login');
+        } catch (Throwable $e) {
+            $_SESSION['flash_error'] = $e->getMessage();
+            $this->redirect('/reset-password?token=' . urlencode($token));
+        }
+    }
 }

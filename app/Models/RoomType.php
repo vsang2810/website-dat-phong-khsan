@@ -256,6 +256,75 @@ final class RoomType extends Model
         return $stmt->fetchAll();
     }
 
+    public function getGalleryImages(int $roomTypeId): array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT * FROM room_images WHERE room_type_id = :room_type_id AND is_thumbnail = 0 ORDER BY id ASC"
+        );
+        $stmt->execute(['room_type_id' => $roomTypeId]);
+        return $stmt->fetchAll();
+    }
+
+    public function addGalleryImage(int $roomTypeId, string $imageUrl): void
+    {
+        $imageUrl = trim($imageUrl);
+        if ($imageUrl === '') {
+            return;
+        }
+        $stmt = $this->db->prepare(
+            "INSERT INTO room_images (room_type_id, image_url, is_thumbnail) VALUES (:room_type_id, :image_url, 0)"
+        );
+        $stmt->execute([
+            'room_type_id' => $roomTypeId,
+            'image_url' => $imageUrl,
+        ]);
+    }
+
+    public function deleteGalleryImages(int $roomTypeId, array $imageIds): void
+    {
+        $ids = array_values(array_filter(array_map('intval', $imageIds), fn(int $id): bool => $id > 0));
+        if (empty($ids)) {
+            return;
+        }
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $this->db->prepare(
+            "DELETE FROM room_images WHERE room_type_id = ? AND is_thumbnail = 0 AND id IN ($placeholders)"
+        );
+        $stmt->execute(array_merge([$roomTypeId], $ids));
+    }
+
+    public function allAmenities(): array
+    {
+        $stmt = $this->db->query("SELECT * FROM amenities ORDER BY id ASC");
+        return $stmt->fetchAll();
+    }
+
+    public function getAmenityIds(int $roomTypeId): array
+    {
+        $stmt = $this->db->prepare("SELECT amenity_id FROM room_type_amenities WHERE room_type_id = :room_type_id");
+        $stmt->execute(['room_type_id' => $roomTypeId]);
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    public function syncAmenities(int $roomTypeId, array $amenityIds): void
+    {
+        $validIds = array_values(array_unique(array_filter(array_map('intval', $amenityIds), fn(int $id): bool => $id > 0)));
+        $del = $this->db->prepare("DELETE FROM room_type_amenities WHERE room_type_id = :room_type_id");
+        $del->execute(['room_type_id' => $roomTypeId]);
+
+        if (!empty($validIds)) {
+            $ins = $this->db->prepare(
+                "INSERT IGNORE INTO room_type_amenities (room_type_id, amenity_id) VALUES (:room_type_id, :amenity_id)"
+            );
+            foreach ($validIds as $amenityId) {
+                $ins->execute([
+                    'room_type_id' => $roomTypeId,
+                    'amenity_id' => $amenityId,
+                ]);
+            }
+        }
+    }
+
     public function checkAvailableRoomsCount(int $roomTypeId, string $checkIn, string $checkOut): int
     {
         $blockStatuses = self::BOOKING_BLOCK_STATUSES;

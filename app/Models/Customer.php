@@ -178,4 +178,71 @@ final class Customer extends Model
             if (!$check->fetchColumn()) throw new RuntimeException('Không tìm thấy khách hàng.');
         }
     }
+
+    public function createPasswordResetToken(string $email): ?string
+    {
+        $email = trim($email);
+        $stmt = $this->db->prepare("SELECT id FROM users WHERE email = :email AND status = 'active' LIMIT 1");
+        $stmt->execute(['email' => $email]);
+        if (!$stmt->fetchColumn()) {
+            return null;
+        }
+
+        $rawToken = bin2hex(random_bytes(32));
+        $tokenHash = hash('sha256', $rawToken);
+
+        $del = $this->db->prepare("DELETE FROM password_resets WHERE email = :email AND used_at IS NULL");
+        $del->execute(['email' => $email]);
+
+        $ins = $this->db->prepare(
+            "INSERT INTO password_resets (email, token_hash, expires_at) VALUES (:email, :token_hash, DATE_ADD(NOW(), INTERVAL 30 MINUTE))"
+        );
+        $ins->execute([
+            'email' => $email,
+            'token_hash' => $tokenHash,
+        ]);
+
+        return $rawToken;
+    }
+
+    public function verifyPasswordResetToken(string $rawToken): ?array
+    {
+        if ($rawToken === '') {
+            return null;
+        }
+        $tokenHash = hash('sha256', $rawToken);
+        $stmt = $this->db->prepare(
+            "SELECT * FROM password_resets WHERE token_hash = :token_hash AND used_at IS NULL AND expires_at > NOW() LIMIT 1"
+        );
+        $stmt->execute(['token_hash' => $tokenHash]);
+        return $stmt->fetch() ?: null;
+    }
+
+    public function resetPasswordWithToken(string $rawToken, string $newPassword): void
+    {
+        $row = $this->verifyPasswordResetToken($rawToken);
+        if (!$row) {
+            throw new RuntimeException('Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.');
+        }
+
+        $hash = password_hash($newPassword, PASSWORD_DEFAULT);
+        $this->db->beginTransaction();
+        try {
+            $updUser = $this->db->prepare("UPDATE users SET password_hash = :hash WHERE email = :email");
+            $updUser->execute([
+                'hash' => $hash,
+                'email' => $row['email'],
+            ]);
+
+            $updToken = $this->db->prepare("UPDATE password_resets SET used_at = NOW() WHERE id = :id");
+            $updToken->execute(['id' => (int)$row['id']]);
+
+            $this->db->commit();
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
 }

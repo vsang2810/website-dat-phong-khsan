@@ -158,14 +158,14 @@
             </div>
 
             <!-- REVIEWS -->
-            <div class="checkout-card">
+            <div class="checkout-card" id="reviews">
                 <div class="checkout-card-header">
                     <h3>Đánh giá từ khách lưu trú (<?= count($reviews) ?>)</h3>
                 </div>
                 <?php if (empty($reviews)): ?>
-                    <p style="color: var(--text-muted); margin: 0;">Chưa có đánh giá nào cho hạng phòng này. Hãy là người đầu tiên trải nghiệm và chia sẻ cảm nhận.</p>
+                    <p style="color: var(--text-muted); margin: 0 0 16px;">Chưa có đánh giá nào cho hạng phòng này. Hãy là người đầu tiên trải nghiệm và chia sẻ cảm nhận.</p>
                 <?php else: ?>
-                    <div style="display: grid; gap: 16px;">
+                    <div style="display: grid; gap: 16px; margin-bottom: 20px;">
                         <?php foreach ($reviews as $rev): ?>
                             <div style="border-bottom: 1px solid var(--border-light); padding-bottom: 14px;">
                                 <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
@@ -183,6 +183,50 @@
                             </div>
                         <?php endforeach; ?>
                     </div>
+                <?php endif; ?>
+
+                <?php if (!empty($eligibleReviewBookings)): ?>
+                    <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border-light);">
+                        <h4 style="margin: 0 0 12px; font-size: 15px;">Gửi đánh giá của bạn</h4>
+                        <form action="<?= BASE_URL ?>/reviews/store" method="post">
+                            <input type="hidden" name="_csrf" value="<?= htmlspecialchars(Csrf::token()) ?>">
+                            <input type="hidden" name="room_type_id" value="<?= (int)$room['id'] ?>">
+
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+                                <div class="form-group">
+                                    <label class="form-label" for="reviewBookingId">Đơn đặt phòng</label>
+                                    <select name="booking_id" id="reviewBookingId" class="form-select" required>
+                                        <?php foreach ($eligibleReviewBookings as $eb): ?>
+                                            <option value="<?= (int)$eb['id'] ?>">
+                                                <?= htmlspecialchars($eb['booking_code']) ?> (<?= date('d/m/Y', strtotime($eb['check_in'])) ?> – <?= date('d/m/Y', strtotime($eb['check_out'])) ?>)
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="reviewRating">Mức độ hài lòng</label>
+                                    <select name="rating" id="reviewRating" class="form-select" required>
+                                        <option value="5">5 sao — Tuyệt vời</option>
+                                        <option value="4">4 sao — Rất tốt</option>
+                                        <option value="3">3 sao — Hài lòng</option>
+                                        <option value="2">2 sao — Cần cải thiện</option>
+                                        <option value="1">1 sao — Chưa hài lòng</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom: 12px;">
+                                <label class="form-label" for="reviewComment">Nhận xét trải nghiệm *</label>
+                                <textarea name="comment" id="reviewComment" class="form-control" rows="3" required placeholder="Chia sẻ cảm nhận về không gian phòng, tiện nghi và chất lượng phục vụ..."></textarea>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary btn-sm">Gửi đánh giá</button>
+                        </form>
+                    </div>
+                <?php elseif (Auth::check()): ?>
+                    <p style="font-size: 12px; color: var(--text-muted); margin: 12px 0 0; border-top: 1px solid var(--border-light); padding-top: 12px;">
+                        Khách hàng có đơn đặt phòng đã nhận phòng hoặc hoàn tất lưu trú tại hạng phòng này có thể gửi đánh giá trực tiếp tại đây.
+                    </p>
                 <?php endif; ?>
             </div>
         </div>
