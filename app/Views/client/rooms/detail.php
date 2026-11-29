@@ -231,8 +231,9 @@
                             <span>Xác nhận tức thì</span>
                         </div>
                         <div id="detailPrebookBox" style="<?= $availableCount > 0 ? 'display: none;' : '' ?> margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); font-size: 13px;">
-                            <div style="color: var(--text-muted); margin-bottom: 8px;">Quý khách có thể đặt phòng trước cho ngày trống tiếp theo:</div>
-                            <?php if (!empty($nextAvailableDates)): ?>
+                            <?php $detailPrebookAllowed = !isset($room['allow_prebooking']) || (int)$room['allow_prebooking'] === 1; ?>
+                            <?php if ($detailPrebookAllowed && !empty($nextAvailableDates)): ?>
+                                <div style="color: var(--text-muted); margin-bottom: 8px;">Quý khách có thể đặt phòng trước cho ngày trống tiếp theo:</div>
                                 <button
                                     type="button"
                                     id="pickNextAvailBtn"
@@ -242,6 +243,8 @@
                                 >
                                     Đặt trước ngày trống gần nhất (<?= date('d/m', strtotime($nextAvailableDates['check_in'])) ?> → <?= date('d/m', strtotime($nextAvailableDates['check_out'])) ?>)
                                 </button>
+                            <?php elseif (!$detailPrebookAllowed): ?>
+                                <div style="color: var(--text-muted);">Hạng phòng này hiện chưa mở đặt trước khi hết phòng.</div>
                             <?php else: ?>
                                 <div style="color: var(--text-muted);">Vui lòng chọn ngày nhận/trả phòng khác ở phía trên.</div>
                             <?php endif; ?>

@@ -71,6 +71,7 @@ $router->post('/admin/room-types/store', [RoomTypeController::class, 'store']);
 $router->get('/admin/room-types/edit', [RoomTypeController::class, 'edit']);
 $router->post('/admin/room-types/update', [RoomTypeController::class, 'update']);
 $router->post('/admin/room-types/toggle', [RoomTypeController::class, 'toggle']);
+$router->post('/admin/room-types/toggle-prebooking', [RoomTypeController::class, 'togglePrebooking']);
 $router->post('/admin/room-types/adjust-availability', [RoomTypeController::class, 'adjustAvailability']);
 
 $router->get('/admin/rooms', [RoomController::class, 'index']);

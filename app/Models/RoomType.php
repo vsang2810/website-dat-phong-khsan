@@ -57,20 +57,33 @@ final class RoomType extends Model
 
     public function save(array $data, ?int $id = null): int
     {
+        $allowPrebooking = isset($data['allow_prebooking']) ? (int)(bool)$data['allow_prebooking'] : 1;
+        $payload = [
+            'hotel_id' => $data['hotel_id'],
+            'name' => $data['name'],
+            'description' => $data['description'],
+            'area' => $data['area'],
+            'max_guests' => $data['max_guests'],
+            'bed_type' => $data['bed_type'],
+            'base_price' => $data['base_price'],
+            'thumbnail' => $data['thumbnail'],
+            'status' => $data['status'],
+            'allow_prebooking' => $allowPrebooking,
+        ];
         if ($id) {
             $stmt = $this->db->prepare(
                 "UPDATE room_types SET hotel_id=:hotel_id,name=:name,description=:description,
                  area=:area,max_guests=:max_guests,bed_type=:bed_type,base_price=:base_price,
-                 thumbnail=:thumbnail,status=:status WHERE id=:id"
+                 thumbnail=:thumbnail,status=:status,allow_prebooking=:allow_prebooking WHERE id=:id"
             );
-            $stmt->execute($data + ['id' => $id]);
+            $stmt->execute($payload + ['id' => $id]);
             return $id;
         }
         $stmt = $this->db->prepare(
-            "INSERT INTO room_types (hotel_id,name,description,area,max_guests,bed_type,base_price,thumbnail,status)
-             VALUES (:hotel_id,:name,:description,:area,:max_guests,:bed_type,:base_price,:thumbnail,:status)"
+            "INSERT INTO room_types (hotel_id,name,description,area,max_guests,bed_type,base_price,thumbnail,status,allow_prebooking)
+             VALUES (:hotel_id,:name,:description,:area,:max_guests,:bed_type,:base_price,:thumbnail,:status,:allow_prebooking)"
         );
-        $stmt->execute($data);
+        $stmt->execute($payload);
         return (int) $this->db->lastInsertId();
     }
 
@@ -82,11 +95,21 @@ final class RoomType extends Model
         $stmt->execute(['id' => $id]);
     }
 
+    public function togglePrebooking(int $id): void
+    {
+        $stmt = $this->db->prepare(
+            "UPDATE room_types SET allow_prebooking = IF(allow_prebooking=1,0,1) WHERE id=:id"
+        );
+        $stmt->execute(['id' => $id]);
+    }
+
     // Client-facing methods
     public function getFeatured(int $limit = 6): array
     {
         $sql = "SELECT rt.*, h.name AS hotel_name, h.address AS hotel_address,
                        (SELECT COUNT(*) FROM rooms r WHERE r.room_type_id = rt.id AND r.status = 'available') AS total_rooms,
+                       (SELECT COUNT(*) FROM rooms r WHERE r.room_type_id = rt.id) AS total_physical_rooms,
+                       (SELECT GROUP_CONCAT(DISTINCT r.floor_number ORDER BY r.floor_number ASC SEPARATOR ', ') FROM rooms r WHERE r.room_type_id = rt.id AND r.floor_number IS NOT NULL AND r.status = 'available') AS floor_list,
                        (SELECT AVG(rating) FROM reviews rev WHERE rev.room_type_id = rt.id AND rev.status = 'approved') AS avg_rating,
                        (SELECT COUNT(*) FROM reviews rev WHERE rev.room_type_id = rt.id AND rev.status = 'approved') AS review_count
                 FROM room_types rt
@@ -104,6 +127,9 @@ final class RoomType extends Model
         foreach ($roomTypes as &$rt) {
             $rt['amenities'] = $this->getAmenities((int)$rt['id']);
             $rt['available_count'] = $this->checkAvailableRoomsCount((int)$rt['id'], $defaultCheckIn, $defaultCheckOut);
+            $rt['next_available'] = ($rt['available_count'] === 0 && !empty($rt['allow_prebooking']))
+                ? $this->findNextAvailableDates((int)$rt['id'], $defaultCheckIn)
+                : null;
         }
         return $roomTypes;
     }
@@ -146,8 +172,15 @@ final class RoomType extends Model
             $params['bed_type'] = '%' . $filters['bed_type'] . '%';
         }
 
+        if (!empty($filters['floor']) && ctype_digit((string)$filters['floor'])) {
+            $where[] = "EXISTS (SELECT 1 FROM rooms rf WHERE rf.room_type_id = rt.id AND rf.floor_number = :floor AND rf.status = 'available')";
+            $params['floor'] = (int)$filters['floor'];
+        }
+
         $sql = "SELECT rt.*, h.name AS hotel_name, h.address AS hotel_address,
                        (SELECT COUNT(*) FROM rooms r WHERE r.room_type_id = rt.id AND r.status = 'available') AS total_rooms,
+                       (SELECT COUNT(*) FROM rooms r WHERE r.room_type_id = rt.id) AS total_physical_rooms,
+                       (SELECT GROUP_CONCAT(DISTINCT r.floor_number ORDER BY r.floor_number ASC SEPARATOR ', ') FROM rooms r WHERE r.room_type_id = rt.id AND r.floor_number IS NOT NULL AND r.status = 'available') AS floor_list,
                        (SELECT AVG(rating) FROM reviews rev WHERE rev.room_type_id = rt.id AND rev.status = 'approved') AS avg_rating,
                        (SELECT COUNT(*) FROM reviews rev WHERE rev.room_type_id = rt.id AND rev.status = 'approved') AS review_count
                 FROM room_types rt
@@ -172,7 +205,7 @@ final class RoomType extends Model
             } else {
                 $item['available_count'] = $this->checkAvailableRoomsCount((int)$item['id'], $defaultCheckIn, $defaultCheckOut);
             }
-            $item['next_available'] = $item['available_count'] === 0
+            $item['next_available'] = ($item['available_count'] === 0 && !empty($item['allow_prebooking']))
                 ? $this->findNextAvailableDates((int)$item['id'], $hasDateFilter ? $checkIn : $defaultCheckIn)
                 : null;
         }
@@ -267,6 +300,44 @@ final class RoomType extends Model
             'check_out' => $checkOut,
         ]);
         return $stmt->fetch() ?: null;
+    }
+
+    public function getActiveFloors(): array
+    {
+        $stmt = $this->db->query(
+            "SELECT DISTINCT r.floor_number
+             FROM rooms r
+             INNER JOIN room_types rt ON rt.id = r.room_type_id
+             WHERE r.floor_number IS NOT NULL AND r.status = 'available' AND rt.status = 'active'
+             ORDER BY r.floor_number ASC"
+        );
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    public function getAvailableFloors(int $roomTypeId, string $checkIn, string $checkOut): array
+    {
+        $blockStatuses = self::BOOKING_BLOCK_STATUSES;
+        $sql = "SELECT r.floor_number, COUNT(*) AS available_count
+                FROM rooms r
+                WHERE r.room_type_id = :room_type_id
+                  AND r.status = 'available'
+                  AND r.floor_number IS NOT NULL
+                  AND NOT EXISTS (
+                      SELECT 1 FROM booking_rooms br
+                      INNER JOIN bookings b ON b.id = br.booking_id
+                      WHERE br.room_id = r.id
+                        AND b.booking_status IN $blockStatuses
+                        AND (b.check_in < :check_out AND b.check_out > :check_in)
+                  )
+                GROUP BY r.floor_number
+                ORDER BY r.floor_number ASC";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([
+            'room_type_id' => $roomTypeId,
+            'check_in' => $checkIn,
+            'check_out' => $checkOut,
+        ]);
+        return $stmt->fetchAll();
     }
 
     public function getAvailableRoomCount(int $roomTypeId): int

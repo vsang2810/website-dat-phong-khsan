@@ -96,13 +96,14 @@
                     <th>Loại giường</th>
                     <th style="text-align: right;">Giá niêm yết / đêm</th>
                     <th>Chỉnh phòng trống</th>
+                    <th>Đặt trước khi hết</th>
                     <th>Trạng thái</th>
                     <th style="text-align: right;">Thao tác</th>
                 </tr>
             </thead>
             <tbody>
             <?php if (!$roomTypes): ?>
-                <tr><td colspan="9" class="empty-state">Chưa có hạng phòng nào phù hợp với điều kiện tìm kiếm.</td></tr>
+                <tr><td colspan="10" class="empty-state">Chưa có hạng phòng nào phù hợp với điều kiện tìm kiếm.</td></tr>
             <?php else: foreach ($roomTypes as $rt): ?>
                 <tr>
                     <td>
@@ -138,6 +139,24 @@
                             <a href="<?= BASE_URL ?>/admin/rooms?room_type_id=<?= (int)$rt['id'] ?>" style="color: var(--muted); text-decoration: underline;">
                                 Tổng <?= (int)$rt['room_count'] ?> phòng →
                             </a>
+                        </small>
+                    </td>
+                    <td>
+                        <?php $prebookOn = !isset($rt['allow_prebooking']) || (int)$rt['allow_prebooking'] === 1; ?>
+                        <form method="post" action="<?= BASE_URL ?>/admin/room-types/toggle-prebooking" style="margin: 0;">
+                            <input type="hidden" name="_csrf" value="<?= htmlspecialchars(Csrf::token(), ENT_QUOTES, 'UTF-8') ?>">
+                            <input type="hidden" name="id" value="<?= (int)$rt['id'] ?>">
+                            <button
+                                type="submit"
+                                class="status <?= $prebookOn ? 'status-confirmed' : 'status-cancelled' ?>"
+                                style="border: none; cursor: pointer; font-family: inherit;"
+                                title="Bấm để bật/tắt đặt trước khi hết phòng"
+                            >
+                                <?= $prebookOn ? 'Cho đặt trước' : 'Tắt đặt trước' ?>
+                            </button>
+                        </form>
+                        <small style="display: block; margin-top: 4px; color: var(--muted);">
+                            <?= $prebookOn ? 'Hết ngày vẫn cho chọn ngày khác' : 'Hết phòng sẽ khóa đặt' ?>
                         </small>
                     </td>
                     <td>

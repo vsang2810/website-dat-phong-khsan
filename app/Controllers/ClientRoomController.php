@@ -27,6 +27,7 @@ final class ClientRoomController extends Controller
             'min_price' => trim((string)$this->requestValue('min_price', '')),
             'max_price' => trim((string)$this->requestValue('max_price', '')),
             'bed_type' => trim((string)$this->requestValue('bed_type', '')),
+            'floor' => trim((string)$this->requestValue('floor', '')),
         ];
 
         if ($filters['check_in'] !== '' && (!$this->isValidDate($filters['check_in']) || $filters['check_in'] < date('Y-m-d'))) {
@@ -46,6 +47,7 @@ final class ClientRoomController extends Controller
 
         $roomTypes = $this->roomTypeModel->getActiveList($filters);
         $hotels = $this->hotelModel->all();
+        $floors = $this->roomTypeModel->getActiveFloors();
 
         // Mark wishlisted rooms if user logged in
         $userId = Auth::id();
@@ -59,6 +61,7 @@ final class ClientRoomController extends Controller
             'title' => 'Danh sách phòng & Suites sang trọng',
             'roomTypes' => $roomTypes,
             'hotels' => $hotels,
+            'floors' => $floors,
             'filters' => $filters,
             'activeNav' => 'rooms',
         ], 'client');
@@ -130,8 +133,11 @@ final class ClientRoomController extends Controller
             $this->json(['success' => false, 'message' => 'Ngày trả phòng phải sau ngày nhận phòng.'], 400);
         }
 
+        $roomType = $this->roomTypeModel->find($roomTypeId);
+        $allowPrebooking = !isset($roomType['allow_prebooking']) || (int)$roomType['allow_prebooking'] === 1;
         $count = $this->roomTypeModel->checkAvailableRoomsCount($roomTypeId, $checkIn, $checkOut);
-        $nextAvailable = $count === 0
+        $floors = $this->roomTypeModel->getAvailableFloors($roomTypeId, $checkIn, $checkOut);
+        $nextAvailable = ($count === 0 && $allowPrebooking)
             ? $this->roomTypeModel->findNextAvailableDates($roomTypeId, $checkIn)
             : null;
         $this->json([
@@ -139,6 +145,8 @@ final class ClientRoomController extends Controller
             'available' => $count,
             'available_count' => $count,
             'is_available' => $count > 0,
+            'allow_prebooking' => $allowPrebooking,
+            'floors' => $floors,
             'next_available' => $nextAvailable,
         ]);
     }

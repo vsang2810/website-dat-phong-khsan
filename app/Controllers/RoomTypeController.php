@@ -126,6 +126,7 @@ final class RoomTypeController extends Controller
             'base_price' => (float)($_POST['base_price'] ?? 0),
             'thumbnail' => $thumbnail,
             'status' => in_array($_POST['status'] ?? '', ['active', 'inactive'], true) ? $_POST['status'] : 'active',
+            'allow_prebooking' => isset($_POST['allow_prebooking']) ? 1 : 0,
         ];
 
         if ($data['name'] === '' || $data['base_price'] <= 0
@@ -250,6 +251,19 @@ final class RoomTypeController extends Controller
 
         $this->roomTypeModel->toggleStatus(max(0, (int)($_POST['id'] ?? 0)));
         $_SESSION['flash_success'] = 'Đã cập nhật trạng thái hạng phòng.';
+        $this->redirect('/admin/room-types');
+    }
+
+    public function togglePrebooking(): void
+    {
+        Auth::requireAdmin();
+        if (!Csrf::verify($_POST['_csrf'] ?? null)) {
+            $_SESSION['flash_error'] = 'Phiên làm việc không hợp lệ.';
+            $this->redirect('/admin/room-types');
+        }
+
+        $this->roomTypeModel->togglePrebooking(max(0, (int)($_POST['id'] ?? 0)));
+        $_SESSION['flash_success'] = 'Đã cập nhật chế độ đặt phòng trước khi hết phòng.';
         $this->redirect('/admin/room-types');
     }
 }

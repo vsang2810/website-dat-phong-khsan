@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS room_types (
  base_price DECIMAL(15,2) NOT NULL,
  thumbnail VARCHAR(500),
  status ENUM('active','inactive') DEFAULT 'active',
+ allow_prebooking TINYINT(1) NOT NULL DEFAULT 1,
  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
  FOREIGN KEY (hotel_id) REFERENCES hotels(id) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB;

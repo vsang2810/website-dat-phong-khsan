@@ -49,6 +49,16 @@
                 </select>
             </div>
 
+            <div class="form-group">
+                <label class="form-label" for="filterFloor">Chọn tầng</label>
+                <select name="floor" id="filterFloor" class="form-select">
+                    <option value="">Tất cả tầng</option>
+                    <?php foreach (($floors ?? []) as $fl): ?>
+                        <option value="<?= (int)$fl ?>" <?= (($filters['floor'] ?? '') === (string)$fl) ? 'selected' : '' ?>>Tầng <?= (int)$fl ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
             <div style="display: flex; gap: 8px;">
                 <button type="submit" class="btn btn-primary" style="height: 48px; padding: 0 20px;">
                     <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -85,16 +95,20 @@
             <?php foreach ($roomTypes as $room): ?>
                 <?php
                     $isAvailable = !isset($room['available_count']) || (int)$room['available_count'] > 0;
+                    $allowPrebook = !isset($room['allow_prebooking']) || (int)$room['allow_prebooking'] === 1;
                     $availText = isset($room['available_count']) ? 'Còn ' . (int)$room['available_count'] . ' phòng trống' : 'Có phòng sẵn sàng';
+                    $totalPhysical = (int)($room['total_physical_rooms'] ?? $room['total_rooms'] ?? 0);
                 ?>
                 <div class="room-card">
                     <div class="room-image-wrap">
                         <img src="<?= htmlspecialchars(asset_url($room['thumbnail'] ?? '')) ?>" alt="<?= htmlspecialchars($room['name']) ?>" class="room-image" onerror="this.src='<?= htmlspecialchars(asset_url('assets/images/hotel-banner.png')) ?>'">
 
                         <?php if ($isAvailable): ?>
-                            <span class="room-badge-avail tabular-nums"><?= $availText ?></span>
+                            <span class="room-badge-avail tabular-nums"><?= $availText ?><?= $totalPhysical > 0 ? ' / ' . $totalPhysical . ' phòng' : '' ?></span>
+                        <?php elseif ($allowPrebook && !empty($room['next_available'])): ?>
+                            <span class="room-badge-avail" style="background: #b45309;">Cho đặt trước</span>
                         <?php else: ?>
-                            <span class="room-badge-soldout">Hết phòng tạm thời</span>
+                            <span class="room-badge-soldout">Hết phòng</span>
                         <?php endif; ?>
 
                         <button type="button" class="room-wishlist-btn js-wishlist-btn <?= !empty($room['is_wishlisted']) ? 'active' : '' ?>" data-room-type-id="<?= (int)$room['id'] ?>" title="Lưu vào yêu thích" aria-label="Lưu vào yêu thích">
@@ -125,6 +139,12 @@
                                 <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                                 <span>Tối đa <?= (int)$room['max_guests'] ?> khách</span>
                             </div>
+                            <?php if (!empty($room['floor_list'])): ?>
+                                <div class="room-spec-item" title="Vị trí tầng">
+                                    <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/></svg>
+                                    <span>Tầng <?= htmlspecialchars((string)$room['floor_list']) ?></span>
+                                </div>
+                            <?php endif; ?>
                         </div>
 
                         <?php if (!empty($room['amenities'])): ?>
@@ -143,7 +163,7 @@
                                 <a href="<?= BASE_URL ?>/booking?room_type_id=<?= (int)$room['id'] ?>&check_in=<?= urlencode($filters['check_in'] ?? '') ?>&check_out=<?= urlencode($filters['check_out'] ?? '') ?>&guests=<?= urlencode($filters['guests'] ?? '') ?>" class="btn btn-primary btn-block">
                                     Đặt ngay
                                 </a>
-                            <?php elseif (!empty($room['next_available'])): ?>
+                            <?php elseif ($allowPrebook && !empty($room['next_available'])): ?>
                                 <a href="<?= BASE_URL ?>/booking?room_type_id=<?= (int)$room['id'] ?>&check_in=<?= urlencode($room['next_available']['check_in']) ?>&check_out=<?= urlencode($room['next_available']['check_out']) ?>&guests=<?= urlencode($filters['guests'] ?? '') ?>" class="btn btn-outline btn-block">
                                     Đặt trước (<?= date('d/m', strtotime($room['next_available']['check_in'])) ?>)
                                 </a>

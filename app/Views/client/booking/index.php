@@ -103,6 +103,17 @@
                                 <?php endfor; ?>
                             </select>
                         </div>
+                        <div class="form-group" style="grid-column: 1 / -1;">
+                            <label class="form-label" for="bookingFloor">Chọn tầng ưu tiên</label>
+                            <select name="preferred_floor" id="bookingFloor" class="form-select">
+                                <option value="">Bất kỳ tầng nào (Khách sạn sắp xếp phòng phù hợp nhất)</option>
+                                <?php foreach (($availableFloors ?? []) as $fl): ?>
+                                    <option value="<?= (int)$fl['floor_number'] ?>">
+                                        Tầng <?= (int)$fl['floor_number'] ?> (Còn <?= (int)$fl['available_count'] ?> phòng trống)
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
                     </div>
                     <div id="bookingAvailabilityBox" data-room-type-id="<?= (int)$room['id'] ?>" style="margin-top: 14px; padding: 10px 14px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 500; border: 1px solid <?= $availableCount > 0 ? '#bbf7d0' : '#fecaca' ?>; background: <?= $availableCount > 0 ? 'var(--success-bg)' : 'var(--danger-bg)' ?>; color: <?= $availableCount > 0 ? 'var(--success)' : 'var(--danger)' ?>;">
                         <?= $availableCount > 0

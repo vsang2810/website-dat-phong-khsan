@@ -76,10 +76,13 @@
                     <div class="room-image-wrap">
                         <img src="<?= htmlspecialchars(asset_url($room['thumbnail'] ?? '')) ?>" alt="<?= htmlspecialchars($room['name']) ?>" class="room-image" onerror="this.src='<?= htmlspecialchars(asset_url('assets/images/hotel-banner.png')) ?>'">
                         <?php $homeAvail = (int)($room['available_count'] ?? $room['total_rooms'] ?? 0); ?>
+                        <?php $homePrebook = !isset($room['allow_prebooking']) || (int)$room['allow_prebooking'] === 1; ?>
                         <?php if ($homeAvail > 0): ?>
                             <span class="room-badge-avail tabular-nums">Còn <?= $homeAvail ?> phòng trống</span>
+                        <?php elseif ($homePrebook && !empty($room['next_available'])): ?>
+                            <span class="room-badge-avail" style="background: #b45309;">Cho đặt trước</span>
                         <?php else: ?>
-                            <span class="room-badge-soldout">Hết phòng ngày mai</span>
+                            <span class="room-badge-soldout">Hết phòng</span>
                         <?php endif; ?>
                         <button type="button" class="room-wishlist-btn js-wishlist-btn <?= !empty($room['is_wishlisted']) ? 'active' : '' ?>" data-room-type-id="<?= (int)$room['id'] ?>" title="<?= !empty($room['is_wishlisted']) ? 'Đã lưu yêu thích' : 'Lưu vào yêu thích' ?>" aria-label="Lưu vào yêu thích">
                             <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
@@ -120,7 +123,13 @@
 
                         <div class="room-card-footer">
                             <a href="<?= BASE_URL ?>/room-detail?id=<?= (int)$room['id'] ?>" class="btn btn-outline btn-block">Xem chi tiết</a>
-                            <a href="<?= BASE_URL ?>/booking?room_type_id=<?= (int)$room['id'] ?>" class="btn btn-primary btn-block">Đặt phòng ngay</a>
+                            <?php if ($homeAvail > 0): ?>
+                                <a href="<?= BASE_URL ?>/booking?room_type_id=<?= (int)$room['id'] ?>" class="btn btn-primary btn-block">Đặt phòng ngay</a>
+                            <?php elseif ($homePrebook && !empty($room['next_available'])): ?>
+                                <a href="<?= BASE_URL ?>/booking?room_type_id=<?= (int)$room['id'] ?>&check_in=<?= urlencode($room['next_available']['check_in']) ?>&check_out=<?= urlencode($room['next_available']['check_out']) ?>" class="btn btn-outline btn-block">Đặt trước (<?= date('d/m', strtotime($room['next_available']['check_in'])) ?>)</a>
+                            <?php else: ?>
+                                <button type="button" class="btn btn-dark btn-block" disabled style="opacity: 0.6; cursor: not-allowed;">Hết phòng</button>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>

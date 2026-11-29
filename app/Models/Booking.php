@@ -213,8 +213,14 @@ final class Booking extends Model
 
             $hotelId = (int)$roomType['hotel_id'];
 
-            // Find an available physical room
+            // Find an available physical room (preferring customer's chosen floor if provided)
+            $preferredFloor = isset($data['preferred_floor']) && $data['preferred_floor'] !== ''
+                ? (int)$data['preferred_floor']
+                : null;
             $blockStatuses = self::BOOKING_BLOCK_STATUSES;
+            $orderBy = $preferredFloor !== null
+                ? 'ORDER BY CASE WHEN r.floor_number = :preferred_floor THEN 0 ELSE 1 END, r.floor_number ASC, r.room_number ASC'
+                : 'ORDER BY r.floor_number ASC, r.room_number ASC';
             $findRoomSql = "SELECT r.* FROM rooms r
                             WHERE r.room_type_id = :room_type_id
                               AND r.status = 'available'
@@ -225,15 +231,19 @@ final class Booking extends Model
                                     AND b.booking_status IN $blockStatuses
                                     AND (b.check_in < :check_out AND b.check_out > :check_in)
                               )
-                            ORDER BY r.floor_number ASC, r.room_number ASC
+                            $orderBy
                             LIMIT 1
                             FOR UPDATE";
             $findRoomStmt = $this->db->prepare($findRoomSql);
-            $findRoomStmt->execute([
+            $findParams = [
                 'room_type_id' => $roomTypeId,
                 'check_in' => $checkIn,
                 'check_out' => $checkOut,
-            ]);
+            ];
+            if ($preferredFloor !== null) {
+                $findParams['preferred_floor'] = $preferredFloor;
+            }
+            $findRoomStmt->execute($findParams);
             $assignedRoom = $findRoomStmt->fetch();
 
             if (!$assignedRoom) {

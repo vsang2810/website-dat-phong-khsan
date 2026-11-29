@@ -67,6 +67,15 @@
             <small style="display: block; color: var(--muted); margin-top: 4px; font-size: 12px;">Hệ thống tự động mở lại / thêm phòng hoặc tạm bảo trì phòng trống cho khớp số lượng này.</small>
         </label>
 
+        <label class="wide" style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: #fafafa; cursor: pointer;">
+            <?php $prebookChecked = !isset($roomType['allow_prebooking']) || (int)$roomType['allow_prebooking'] === 1; ?>
+            <input type="checkbox" name="allow_prebooking" value="1" <?= $prebookChecked ? 'checked' : '' ?> style="width: 18px; height: 18px;">
+            <div>
+                <strong style="display: block; font-size: 13px; color: var(--ink);">Cho phép đặt phòng trước khi hết phòng trong ngày</strong>
+                <small style="color: var(--muted); font-size: 12px;">Khi bật, nếu hạng phòng hết chỗ vào ngày hiện tại, khách vẫn có thể bấm “Đặt trước” để chọn ngày trống tiếp theo trên website.</small>
+            </div>
+        </label>
+
         <div class="wide" style="border: 1px dashed var(--line); border-radius: 8px; padding: 18px; background: #fafafa; margin-bottom: 12px;">
             <span style="font-weight: 700; font-size: 13px; display: block; margin-bottom: 10px;">Hình ảnh đại diện (Thumbnail)</span>
             <div style="display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap;">

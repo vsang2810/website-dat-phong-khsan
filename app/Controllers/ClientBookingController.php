@@ -46,6 +46,7 @@ final class ClientBookingController extends Controller
         $nights = max(1, (int)$diff->days);
 
         $availableCount = $this->roomTypeModel->checkAvailableRoomsCount($roomTypeId, $checkIn, $checkOut);
+        $availableFloors = $this->roomTypeModel->getAvailableFloors($roomTypeId, $checkIn, $checkOut);
         $services = $this->serviceModel->allActive();
         $promotions = $this->promotionModel->allActive();
 
@@ -62,6 +63,7 @@ final class ClientBookingController extends Controller
             'children' => $children,
             'nights' => $nights,
             'availableCount' => $availableCount,
+            'availableFloors' => $availableFloors,
             'services' => $services,
             'promotions' => $promotions,
             'currentUser' => $currentUser,
@@ -91,10 +93,18 @@ final class ClientBookingController extends Controller
         $guestPhone = trim((string)($_POST['guest_phone'] ?? ''));
         $checkInTime = trim((string)($_POST['check_in_time'] ?? ''));
         $checkOutTime = trim((string)($_POST['check_out_time'] ?? ''));
+        $preferredFloor = trim((string)($_POST['preferred_floor'] ?? ''));
         $specialRequest = trim((string)($_POST['special_request'] ?? ''));
+        $metaNotes = [];
         if ($checkInTime !== '' || $checkOutTime !== '') {
-            $scheduleNote = 'Check-in dự kiến: ' . ($checkInTime !== '' ? $checkInTime : '14:00')
+            $metaNotes[] = 'Check-in dự kiến: ' . ($checkInTime !== '' ? $checkInTime : '14:00')
                 . ' | Check-out dự kiến: ' . ($checkOutTime !== '' ? $checkOutTime : '12:00');
+        }
+        if ($preferredFloor !== '' && ctype_digit($preferredFloor)) {
+            $metaNotes[] = 'Tầng ưu tiên: Tầng ' . (int)$preferredFloor;
+        }
+        if ($metaNotes) {
+            $scheduleNote = implode(' | ', $metaNotes);
             $specialRequest = $specialRequest !== ''
                 ? ($scheduleNote . "\n" . $specialRequest)
                 : $scheduleNote;
@@ -153,6 +163,7 @@ final class ClientBookingController extends Controller
                 'guest_phone' => $guestPhone,
                 'special_request' => $specialRequest,
                 'payment_method' => $paymentMethod,
+                'preferred_floor' => $preferredFloor,
                 'promotion_code' => $promotionCode,
                 'services' => $services,
                 'user_id' => $userId,
