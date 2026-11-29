@@ -7,8 +7,8 @@ final class CustomerController extends Controller
     {
         Auth::requireAdmin();
         $filters = [
-            'q' => trim((string)($_GET['q'] ?? '')),
-            'status' => (string)($_GET['status'] ?? ''),
+            'q' => trim((string)$this->requestValue('q', '')),
+            'status' => (string)$this->requestValue('status', ''),
         ];
         if (!in_array($filters['status'], ['', 'active', 'inactive', 'blocked'], true)) $filters['status'] = '';
         $this->view('admin/customers/index', [

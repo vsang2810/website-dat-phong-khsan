@@ -14,7 +14,7 @@
 
     <!-- SEARCH FORM -->
     <div class="checkout-card" style="box-shadow: var(--shadow-sm); margin-bottom: 30px;">
-        <form action="<?= BASE_URL ?>/booking/lookup" method="get">
+        <form action="<?= BASE_URL ?>/booking/lookup" method="post">
             <div style="display: grid; grid-template-columns: 1fr 1fr auto; gap: 16px; align-items: end;">
                 <div class="form-group">
                     <label class="form-label" for="lookupCode">Mã đặt phòng *</label>

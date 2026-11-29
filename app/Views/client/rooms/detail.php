@@ -197,7 +197,7 @@
                     </div>
                 </div>
 
-                <form action="<?= BASE_URL ?>/booking" method="get">
+                <form action="<?= BASE_URL ?>/booking" method="post">
                     <input type="hidden" name="room_type_id" value="<?= (int)$room['id'] ?>">
 
                     <div class="form-group" style="margin-bottom: 14px;">

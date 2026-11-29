@@ -7,10 +7,10 @@ final class RoomController extends Controller
     {
         Auth::requireAdmin();
         $filters = [
-            'q' => trim((string)($_GET['q'] ?? '')),
-            'hotel_id' => trim((string)($_GET['hotel_id'] ?? '')),
-            'room_type_id' => trim((string)($_GET['room_type_id'] ?? '')),
-            'base_status' => (string)($_GET['status'] ?? ''),
+            'q' => trim((string)$this->requestValue('q', '')),
+            'hotel_id' => trim((string)$this->requestValue('hotel_id', '')),
+            'room_type_id' => trim((string)$this->requestValue('room_type_id', '')),
+            'base_status' => (string)$this->requestValue('status', ''),
         ];
         if (!in_array($filters['base_status'], ['', 'available', 'maintenance', 'inactive'], true)) {
             $filters['base_status'] = '';

@@ -48,7 +48,7 @@ final class ClientAuthController extends Controller
         try {
             if (Auth::attempt($email, $password)) {
                 $user = Auth::user();
-                if ($user['role'] === 'admin' || $user['role'] === 'staff') {
+                if (Auth::isAdmin()) {
                     $this->redirect('/admin');
                 }
 
@@ -70,7 +70,7 @@ final class ClientAuthController extends Controller
     public function showRegister(): void
     {
         if (Auth::check()) {
-            $this->redirect('/account');
+            $this->redirect(Auth::isAdmin() ? '/admin' : '/account');
         }
 
         $this->view('client/auth/register', [
@@ -218,7 +218,6 @@ final class ClientAuthController extends Controller
         }
 
         Auth::logout();
-        $_SESSION['flash_success'] = 'Đã đăng xuất tài khoản thành công.';
         $this->redirect('/');
     }
 }

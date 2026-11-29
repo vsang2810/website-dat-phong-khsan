@@ -18,7 +18,7 @@ final class ClientBookingController extends Controller
 
     public function index(): void
     {
-        $roomTypeId = (int)($_GET['room_type_id'] ?? 0);
+        $roomTypeId = (int)$this->requestValue('room_type_id', 0);
         if ($roomTypeId <= 0) {
             $this->redirect('/rooms');
         }
@@ -28,13 +28,17 @@ final class ClientBookingController extends Controller
             $this->redirect('/rooms');
         }
 
-        $checkIn = trim((string)($_GET['check_in'] ?? date('Y-m-d', strtotime('+1 day'))));
-        $checkOut = trim((string)($_GET['check_out'] ?? date('Y-m-d', strtotime('+2 days'))));
-        $guests = max(1, (int)($_GET['guests'] ?? 2));
-
-        if (strtotime($checkOut) <= strtotime($checkIn)) {
+        $checkIn = trim((string)$this->requestValue('check_in', date('Y-m-d', strtotime('+1 day'))));
+        $checkOut = trim((string)$this->requestValue('check_out', date('Y-m-d', strtotime('+2 days'))));
+        if (!$this->isValidDate($checkIn) || $checkIn < date('Y-m-d')) {
+            $checkIn = date('Y-m-d', strtotime('+1 day'));
+        }
+        if (!$this->isValidDate($checkOut) || $checkOut <= $checkIn) {
             $checkOut = date('Y-m-d', strtotime($checkIn . ' +1 day'));
         }
+        $adults = max(1, (int)$this->requestValue('adults', $this->requestValue('guests', 2)));
+        $children = max(0, (int)$this->requestValue('children', 0));
+        $guests = $adults + $children;
 
         $inDate = new DateTimeImmutable($checkIn);
         $outDate = new DateTimeImmutable($checkOut);
@@ -53,6 +57,8 @@ final class ClientBookingController extends Controller
             'checkIn' => $checkIn,
             'checkOut' => $checkOut,
             'guests' => $guests,
+            'adults' => $adults,
+            'children' => $children,
             'nights' => $nights,
             'availableCount' => $availableCount,
             'services' => $services,
@@ -72,7 +78,12 @@ final class ClientBookingController extends Controller
         $roomTypeId = (int)($_POST['room_type_id'] ?? 0);
         $checkIn = trim((string)($_POST['check_in'] ?? ''));
         $checkOut = trim((string)($_POST['check_out'] ?? ''));
-        $totalGuests = max(1, (int)($_POST['total_guests'] ?? 1));
+        $totalAdults = max(1, (int)($_POST['total_adults'] ?? 1));
+        $totalChildren = max(0, (int)($_POST['total_children'] ?? 0));
+        $totalGuests = $totalAdults + $totalChildren;
+        $childrenAges = is_array($_POST['children_ages'] ?? null)
+            ? implode(',', array_map(static fn($age): string => trim((string)$age), $_POST['children_ages']))
+            : '';
         $guestName = trim((string)($_POST['guest_name'] ?? ''));
         $guestEmail = trim((string)($_POST['guest_email'] ?? ''));
         $guestPhone = trim((string)($_POST['guest_phone'] ?? ''));
@@ -91,8 +102,16 @@ final class ClientBookingController extends Controller
             $this->redirect('/booking?room_type_id=' . $roomTypeId . '&check_in=' . urlencode($checkIn) . '&check_out=' . urlencode($checkOut));
         }
 
-        if ($guestName === '' || !filter_var($guestEmail, FILTER_VALIDATE_EMAIL) || $guestPhone === '') {
-            $_SESSION['flash_error'] = 'Vui lòng điền đầy đủ họ tên, email hợp lệ và số điện thoại liên hệ.';
+        if ($totalAdults < 1 || $totalChildren < 0 || $totalGuests > 20) {
+            $_SESSION['flash_error'] = 'Số lượng người lớn và trẻ em không hợp lệ.';
+            $this->redirect('/booking?room_type_id=' . $roomTypeId . '&check_in=' . urlencode($checkIn) . '&check_out=' . urlencode($checkOut));
+        }
+
+        if (mb_strlen($guestName) < 2 || mb_strlen($guestName) > 150
+            || !filter_var($guestEmail, FILTER_VALIDATE_EMAIL)
+            || mb_strlen($guestEmail) > 150
+            || !preg_match('/^[0-9+\s().-]{8,20}$/', $guestPhone)) {
+            $_SESSION['flash_error'] = 'Vui lòng nhập họ tên, email và số điện thoại hợp lệ.';
             $this->redirect('/booking?room_type_id=' . $roomTypeId . '&check_in=' . urlencode($checkIn) . '&check_out=' . urlencode($checkOut));
         }
 
@@ -115,6 +134,9 @@ final class ClientBookingController extends Controller
                 'check_in' => $checkIn,
                 'check_out' => $checkOut,
                 'total_guests' => $totalGuests,
+                'total_adults' => $totalAdults,
+                'total_children' => $totalChildren,
+                'children_ages' => $childrenAges,
                 'guest_name' => $guestName,
                 'guest_email' => $guestEmail,
                 'guest_phone' => $guestPhone,
@@ -156,8 +178,8 @@ final class ClientBookingController extends Controller
 
     public function lookup(): void
     {
-        $code = trim((string)($_GET['code'] ?? ''));
-        $contact = trim((string)($_GET['contact'] ?? ''));
+        $code = trim((string)$this->requestValue('code', ''));
+        $contact = trim((string)$this->requestValue('contact', ''));
         $booking = null;
         $searched = false;
 
@@ -222,6 +244,14 @@ final class ClientBookingController extends Controller
 
     public function checkPromotion(): void
     {
+        if (!Csrf::verify($_POST['_csrf'] ?? null)) {
+            $this->json([
+                'valid' => false,
+                'discount' => 0,
+                'message' => 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang và thử lại.',
+            ], 419);
+        }
+
         $code = trim((string)($_POST['code'] ?? ''));
         $subtotal = (float)($_POST['subtotal'] ?? 0);
 

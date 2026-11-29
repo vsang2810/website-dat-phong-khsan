@@ -13,7 +13,7 @@
 
     <!-- FILTER BAR -->
     <div class="booking-bar" style="margin-bottom: 40px; box-shadow: var(--shadow-sm);">
-        <form action="<?= BASE_URL ?>/rooms" method="get" class="booking-form-grid rooms-filter-grid">
+        <form action="<?= BASE_URL ?>/rooms" method="post" class="booking-form-grid rooms-filter-grid">
             <div class="form-group">
                 <label class="form-label" for="filterSearch">Tìm kiếm hạng phòng</label>
                 <input type="text" name="q" id="filterSearch" class="form-control" value="<?= htmlspecialchars($filters['keyword'] ?? '') ?>" placeholder="Tên phòng, giường...">

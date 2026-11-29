@@ -15,8 +15,8 @@ final class RoomTypeController extends Controller
     public function index(): void
     {
         Auth::requireAdmin();
-        $q = trim((string)($_GET['q'] ?? ''));
-        $status = trim((string)($_GET['status'] ?? ''));
+        $q = trim((string)$this->requestValue('q', ''));
+        $status = trim((string)$this->requestValue('status', ''));
 
         $hotel = $this->hotelModel->getDefault();
         $roomTypes = $this->roomTypeModel->all($q, '', $status);

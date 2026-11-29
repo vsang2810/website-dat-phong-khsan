@@ -22,7 +22,7 @@
 <!-- QUICK BOOKING BAR -->
 <div class="container booking-bar-wrapper">
     <div class="booking-bar">
-        <form action="<?= BASE_URL ?>/rooms" method="get" class="booking-form-grid">
+        <form action="<?= BASE_URL ?>/rooms" method="post" class="booking-form-grid">
             <div class="form-group">
                 <label class="form-label" for="roomSelect">Hạng phòng mong muốn</label>
                 <select name="q" id="roomSelect" class="form-select">

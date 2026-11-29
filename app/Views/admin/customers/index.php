@@ -8,7 +8,7 @@ $statusLabels = ['active'=>['Đang hoạt động','status-confirmed'],'inactive
 </div>
 <?php foreach(['success'=>'alert-success','error'=>'alert-error'] as $k=>$class): if(!empty($_SESSION['flash_'.$k])): ?><div class="<?= $class ?>"><?= $esc($_SESSION['flash_'.$k]) ?></div><?php unset($_SESSION['flash_'.$k]); endif; endforeach; ?>
 <div class="panel booking-filter-panel">
- <form class="simple-filter" method="get" action="<?= BASE_URL ?>/admin/customers">
+ <form class="simple-filter" method="post" action="<?= BASE_URL ?>/admin/customers">
   <input type="search" name="q" value="<?= $esc($filters['q']) ?>" placeholder="Tìm theo tên, email hoặc số điện thoại">
   <select name="status"><option value="">Tất cả trạng thái</option><option value="active" <?= $filters['status']==='active'?'selected':'' ?>>Đang hoạt động</option><option value="inactive" <?= $filters['status']==='inactive'?'selected':'' ?>>Ngừng hoạt động</option><option value="blocked" <?= $filters['status']==='blocked'?'selected':'' ?>>Đã khóa</option></select>
   <button class="btn-primary" type="submit">Tìm kiếm</button><a class="btn-reset" href="<?= BASE_URL ?>/admin/customers">Đặt lại</a>

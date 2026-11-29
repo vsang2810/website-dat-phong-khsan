@@ -25,24 +25,23 @@ final class Auth
 
     public static function isAdmin(): bool
     {
-        $user = self::user();
-        return $user !== null && in_array($user['role'], ['admin', 'staff'], true);
+        return in_array(self::role(), ['admin', 'staff'], true);
     }
 
     public static function requireAdmin(): void
     {
         if (!self::isAdmin()) {
             $_SESSION['intended_url'] = $_SERVER['REQUEST_URI'] ?? '/admin';
-            header('Location: ' . BASE_URL . '/login');
+            header('Location: ' . BASE_URL . '/admin/login');
             exit;
         }
     }
 
     public static function requireCustomer(): void
     {
-        if (!self::check()) {
+        if (!self::check() || self::role() !== 'customer') {
             $_SESSION['intended_url'] = $_SERVER['REQUEST_URI'] ?? '/';
-            header('Location: ' . BASE_URL . '/login');
+            header('Location: ' . BASE_URL . (self::isAdmin() ? '/admin' : '/login'));
             exit;
         }
     }

@@ -25,7 +25,7 @@
             <a class="nav-link <?= ($activeMenu ?? '') === 'rooms' ? 'active' : '' ?>" href="<?= BASE_URL ?>/admin/rooms"><span class="nav-icon">▦</span> Phòng thực tế</a>
             <a class="nav-link <?= ($activeMenu ?? '') === 'customers' ? 'active' : '' ?>" href="<?= BASE_URL ?>/admin/customers"><span class="nav-icon">♙</span> Khách hàng</a>
             <a class="nav-link <?= ($activeMenu ?? '') === 'payments' ? 'active' : '' ?>" href="<?= BASE_URL ?>/admin/payments"><span class="nav-icon">◫</span> Thanh toán</a>
-            <a class="nav-link nav-coming" href="#" aria-disabled="true"><span class="nav-icon">◇</span> Khuyến mãi <em>Sắp có</em></a>
+            <a class="nav-link <?= ($activeMenu ?? '') === 'promotions' ? 'active' : '' ?>" href="<?= BASE_URL ?>/admin/promotions"><span class="nav-icon">◇</span> Khuyến mãi</a>
         </nav>
         <div class="sidebar-bottom">
             <div class="sidebar-label">SYSTEM</div>
@@ -36,7 +36,7 @@
                     <strong><?= htmlspecialchars(Auth::user()['full_name'] ?? 'Administrator', ENT_QUOTES, 'UTF-8') ?></strong>
                     <small><?= htmlspecialchars(Auth::user()['role'] ?? 'admin', ENT_QUOTES, 'UTF-8') ?></small>
                 </div>
-                <form method="post" action="<?= BASE_URL ?>/logout">
+                <form method="post" action="<?= BASE_URL ?>/admin/logout">
                     <input type="hidden" name="_csrf" value="<?= htmlspecialchars(Csrf::token(), ENT_QUOTES, 'UTF-8') ?>">
                     <button class="logout-button" title="Đăng xuất" aria-label="Đăng xuất">↪</button>
                 </form>

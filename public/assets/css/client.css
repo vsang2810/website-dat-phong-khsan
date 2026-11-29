@@ -92,7 +92,7 @@ h1, h2, h3, h4, h5, h6 {
   background: var(--dark);
   color: #c9cbcd;
   font-size: 12px;
-  padding: 8px 0;
+  padding: 5px 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 .top-bar .container {
@@ -103,12 +103,13 @@ h1, h2, h3, h4, h5, h6 {
 .top-bar-left, .top-bar-right {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 16px;
 }
 .top-bar-item {
   display: flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
 }
 .top-bar-item a:hover {
   color: #fff;
@@ -131,7 +132,7 @@ h1, h2, h3, h4, h5, h6 {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  height: 80px;
+  height: 72px;
 }
 
 .brand {
@@ -174,7 +175,7 @@ h1, h2, h3, h4, h5, h6 {
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: 22px;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -186,6 +187,7 @@ h1, h2, h3, h4, h5, h6 {
   position: relative;
   padding: 8px 0;
   transition: color 0.2s;
+  white-space: nowrap;
 }
 .nav-link:hover, .nav-link.active {
   color: var(--primary);

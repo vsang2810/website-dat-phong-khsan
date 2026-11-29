@@ -7,11 +7,11 @@ final class PaymentController extends Controller
     {
         Auth::requireAdmin();
         $f = [
-            'q'=>trim((string)($_GET['q']??'')),
-            'status'=>(string)($_GET['status']??''),
-            'method'=>(string)($_GET['method']??''),
-            'from'=>(string)($_GET['from']??''),
-            'to'=>(string)($_GET['to']??''),
+            'q'=>trim((string)$this->requestValue('q', '')),
+            'status'=>(string)$this->requestValue('status', ''),
+            'method'=>(string)$this->requestValue('method', ''),
+            'from'=>(string)$this->requestValue('from', ''),
+            'to'=>(string)$this->requestValue('to', ''),
         ];
         if (!in_array($f['status'],['pending','success','failed','refunded'],true)) $f['status']='';
         if (!in_array($f['method'],['online','pay_at_hotel'],true)) $f['method']='';

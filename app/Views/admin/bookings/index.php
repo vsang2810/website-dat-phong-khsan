@@ -3,7 +3,7 @@ $labels=['pending_payment'=>'Chờ thanh toán online','pending_hotel_payment'=>
 ?>
 <div class="page-heading"><div><span class="eyebrow">BOOKING MANAGEMENT</span><h1>Quản lý đặt phòng</h1><p class="muted">Theo dõi đơn, kiểm tra thanh toán và xử lý nhận – trả phòng.</p></div><div class="heading-date"><span>TỔNG ĐƠN ĐẶT PHÒNG</span><strong><?= number_format($result['total']) ?> đơn</strong></div></div>
 <?php foreach(['success'=>'alert-success','error'=>'alert-error'] as $k=>$class):if(!empty($_SESSION['flash_'.$k])): ?><div class="<?= $class ?>"><?= htmlspecialchars($_SESSION['flash_'.$k],ENT_QUOTES,'UTF-8') ?></div><?php unset($_SESSION['flash_'.$k]);endif;endforeach; ?>
-<div class="panel booking-filter-panel"><form class="booking-filters" method="get" action="<?= BASE_URL ?>/admin/bookings">
+<div class="panel booking-filter-panel"><form class="booking-filters" method="post" action="<?= BASE_URL ?>/admin/bookings">
 <label class="search-field"><span>Tìm kiếm</span><input type="search" name="q" value="<?= htmlspecialchars($filters['q'],ENT_QUOTES,'UTF-8') ?>" placeholder="Mã đơn, tên, email, số điện thoại"></label>
 <label><span>Trạng thái</span><select name="status"><option value="">Tất cả</option><?php foreach($labels as $k=>$v): ?><option value="<?= $k ?>" <?= $filters['status']===$k?'selected':'' ?>><?= $v ?></option><?php endforeach; ?></select></label>
 <label><span>Thanh toán</span><select name="method"><option value="">Tất cả</option><option value="online" <?= $filters['method']==='online'?'selected':'' ?>>Online</option><option value="pay_at_hotel" <?= $filters['method']==='pay_at_hotel'?'selected':'' ?>>Tại khách sạn</option></select></label>

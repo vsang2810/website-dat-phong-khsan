@@ -3,6 +3,25 @@ declare(strict_types=1);
 
 abstract class Controller
 {
+    protected function requestValue(string $key, mixed $default = null): mixed
+    {
+        if (array_key_exists($key, $_POST)) {
+            return $_POST[$key];
+        }
+
+        return $_GET[$key] ?? $default;
+    }
+
+    protected function isValidDate(string $date): bool
+    {
+        $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+        $errors = DateTimeImmutable::getLastErrors();
+
+        return $parsed !== false
+            && ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0))
+            && $parsed->format('Y-m-d') === $date;
+    }
+
     protected function view(string $view, array $data = [], string $layout = 'admin'): void
     {
         extract($data, EXTR_SKIP);

@@ -67,14 +67,25 @@
                             <input type="date" name="check_out" id="bookingCheckOut" class="form-control" value="<?= htmlspecialchars($checkOut) ?>" min="<?= date('Y-m-d', strtotime('+1 day')) ?>" required>
                         </div>
                         <div class="form-group">
-                            <label class="form-label" for="bookingGuests">Số lượng khách</label>
-                            <select name="total_guests" id="bookingGuests" class="form-select">
+                            <label class="form-label" for="bookingAdults">Người lớn</label>
+                            <select name="total_adults" id="bookingAdults" class="form-select">
                                 <?php for ($i = 1; $i <= (int)$room['max_guests']; $i++): ?>
-                                    <option value="<?= $i ?>" <?= ($guests == $i) ? 'selected' : '' ?>><?= $i ?> khách</option>
+                                    <option value="<?= $i ?>" <?= ($adults == $i) ? 'selected' : '' ?>><?= $i ?> người lớn</option>
+                                <?php endfor; ?>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="bookingChildren">Trẻ em <small style="font-weight:400;color:var(--text-muted);">(0–11 tuổi)</small></label>
+                            <select name="total_children" id="bookingChildren" class="form-select">
+                                <?php for ($i = 0; $i <= (int)$room['max_guests'] - 1; $i++): ?>
+                                    <option value="<?= $i ?>" <?= ($children == $i) ? 'selected' : '' ?>><?= $i ?> trẻ em</option>
                                 <?php endfor; ?>
                             </select>
                         </div>
                     </div>
+                    <div id="childrenAges" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-top:14px;"></div>
+                    <input type="hidden" name="total_guests" id="bookingGuests" value="<?= (int)$guests ?>">
+                    <p style="font-size:12px;color:var(--text-muted);margin:10px 0 0;">Từ 12 tuổi được tính là người lớn. Tổng số người không vượt quá <?= (int)$room['max_guests'] ?> khách/phòng.</p>
                 </div>
 
                 <!-- 2. EXTRA SERVICES -->
@@ -176,7 +187,7 @@
                                 <span>Thanh toán trực tuyến</span>
                             </div>
                             <div class="payment-radio-desc">
-                                Thanh toán nhanh qua Cổng chuyển khoản ngân hàng / Quét mã VietQR / Thẻ ATM, Visa, Master. Xác nhận đơn tự động tức thì.
+                                Thanh toán online 30% tiền cọc để giữ phòng; 70% còn lại thanh toán khi nhận phòng. Xác nhận giữ phòng sau khi cọc thành công.
                             </div>
                         </label>
 
@@ -187,7 +198,7 @@
                                 <span>Thanh toán tại quầy</span>
                             </div>
                             <div class="payment-radio-desc">
-                                Thanh toán bằng tiền mặt hoặc thẻ tín dụng khi quý khách đến làm thủ tục nhận phòng tại khách sạn.
+                                Không cọc online. Thanh toán đủ tại quầy khi nhận phòng, tùy tình trạng phòng còn trống.
                             </div>
                         </label>
                     </div>
@@ -238,6 +249,14 @@
                         <span style="font-size: 22px; color: var(--primary); font-family: var(--font-serif);" id="calcGrandTotal">
                             <?= number_format((float)$room['base_price'] * $nights, 0, ',', '.') ?> ₫
                         </span>
+                    </div>
+                    <div class="booking-calc-row" style="color:var(--primary);">
+                        <span>Tiền cọc online (30%):</span>
+                        <strong id="calcDeposit">0 ₫</strong>
+                    </div>
+                    <div class="booking-calc-row">
+                        <span>Còn lại khi nhận phòng:</span>
+                        <strong id="calcRemaining">0 ₫</strong>
                     </div>
 
                     <div style="margin: 20px 0; font-size: 12px; color: var(--text-muted); line-height: 1.6; display: grid; gap: 6px;">

@@ -56,6 +56,8 @@ document.addEventListener('DOMContentLoaded', () => {
             try {
                 const formData = new FormData();
                 formData.append('room_type_id', roomTypeId);
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+                if (csrfToken) formData.append('_csrf', csrfToken);
 
                 const res = await fetch(`${window.BASE_URL || ''}/api/wishlist-toggle`, {
                     method: 'POST',
@@ -241,12 +243,27 @@ function initBookingCalculator() {
     const serviceSubtotalEl  = document.getElementById('calcServiceSubtotal');
     const discountEl         = document.getElementById('calcDiscount');
     const grandTotalEl       = document.getElementById('calcGrandTotal');
+    const depositEl           = document.getElementById('calcDeposit');
+    const remainingEl         = document.getElementById('calcRemaining');
+    const adultsInput         = document.getElementById('bookingAdults');
+    const childrenInput       = document.getElementById('bookingChildren');
+    const guestsInput         = document.getElementById('bookingGuests');
+    const childrenAges        = document.getElementById('childrenAges');
 
     const checkInInput  = document.getElementById('bookingCheckIn');
     const checkOutInput = document.getElementById('bookingCheckOut');
     const basePrice     = parseFloat(basePriceEl ? basePriceEl.dataset.price : 0) || 0;
 
     let appliedDiscount = 0;
+
+    function clearAppliedVoucher(message = '') {
+        appliedDiscount = 0;
+        if (discountEl) discountEl.textContent = formatCurrency(0);
+        if (voucherMsg && message) {
+            voucherMsg.className = 'voucher-msg-error';
+            voucherMsg.textContent = message;
+        }
+    }
 
     function recalculate() {
         if (!checkInInput || !checkOutInput) return;
@@ -279,7 +296,28 @@ function initBookingCalculator() {
 
         const grand = Math.max(0, roomSub - appliedDiscount + servicesTotal);
         if (grandTotalEl) grandTotalEl.textContent = formatCurrency(grand);
+        const deposit = grand * 0.30;
+        if (depositEl) depositEl.textContent = formatCurrency(deposit);
+        if (remainingEl) remainingEl.textContent = formatCurrency(grand - deposit);
+        if (guestsInput) guestsInput.value = (parseInt(adultsInput?.value || '1', 10) || 1) + (parseInt(childrenInput?.value || '0', 10) || 0);
     }
+
+    function renderChildrenAges() {
+        if (!childrenAges || !childrenInput) return;
+        const count = parseInt(childrenInput.value || '0', 10) || 0;
+        childrenAges.innerHTML = '';
+        for (let i = 0; i < count; i += 1) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'form-group';
+            wrapper.innerHTML = `<label class="form-label" for="childAge${i}">Tuổi trẻ em ${i + 1}</label><input class="form-control" id="childAge${i}" name="children_ages[]" type="number" min="0" max="11" required placeholder="0–11">`;
+            childrenAges.appendChild(wrapper);
+        }
+        recalculate();
+    }
+
+    adultsInput?.addEventListener('change', recalculate);
+    childrenInput?.addEventListener('change', renderChildrenAges);
+    renderChildrenAges();
 
     // Check-in/out validation tự động
     if (checkInInput && checkOutInput) {
@@ -290,9 +328,13 @@ function initBookingCalculator() {
                 checkOutInput.value = next.toISOString().split('T')[0];
                 checkOutInput.min   = next.toISOString().split('T')[0];
             }
+            clearAppliedVoucher('Ngày lưu trú đã thay đổi. Vui lòng áp dụng lại mã ưu đãi.');
             recalculate();
         });
-        checkOutInput.addEventListener('change', recalculate);
+        checkOutInput.addEventListener('change', () => {
+            clearAppliedVoucher('Ngày lưu trú đã thay đổi. Vui lòng áp dụng lại mã ưu đãi.');
+            recalculate();
+        });
     }
 
     document.querySelectorAll('.js-service-check').forEach(cb => {
@@ -335,6 +377,8 @@ function initBookingCalculator() {
             const formData = new FormData();
             formData.append('code', code);
             formData.append('subtotal', subtotal);
+            const csrfInput = document.querySelector('#bookingForm input[name="_csrf"]');
+            if (csrfInput) formData.append('_csrf', csrfInput.value);
 
             try {
                 applyVoucherBtn.disabled    = true;
@@ -342,6 +386,10 @@ function initBookingCalculator() {
 
                 const res  = await fetch(`${window.BASE_URL || ''}/api/check-promotion`, { method: 'POST', body: formData });
                 const data = await res.json();
+
+                if (!res.ok) {
+                    throw new Error(data.message || 'Không thể kiểm tra mã ưu đãi.');
+                }
 
                 if (data.valid) {
                     appliedDiscount = parseFloat(data.discount) || 0;

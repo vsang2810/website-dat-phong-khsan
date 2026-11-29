@@ -13,20 +13,21 @@ Dự án website đặt phòng khách sạn 5 sao **LOTTE HOTEL HANOI** xây d�
 
 1. Mở XAMPP, bật Apache và MySQL.
 2. Truy cập `http://localhost/phpmyadmin`.
-3. Chọn tab **Import**.
-4. Chọn file `database/lotte_hotel_booking.sql`.
-5. Nhấn **Import/Go**.
+3. Tạo database mới tên `ks_nhom6` (khuyến nghị `utf8mb4_unicode_ci`), sau đó chọn database này.
+4. Chọn tab **Import**.
+5. Chọn file `ks_nhom6.sql` ở thư mục gốc (hoặc dùng `database/lotte_hotel_booking.sql` nếu muốn khởi tạo schema sạch bằng `CREATE TABLE IF NOT EXISTS` / `INSERT IGNORE`).
+6. Nhấn **Import/Go**.
 
-> Lưu ý: File SQL sử dụng `CREATE TABLE IF NOT EXISTS` và `INSERT IGNORE`, không xóa bảng/dữ liệu hiện có. Nếu bạn đã tạo database theo SQL ở bước trước thì có thể bỏ qua bước import; chỉ import khi cần tạo database mẫu ban đầu.
+> Lưu ý: Nếu bạn dùng database tên khác (ví dụ `lotte_hotel_booking`), hãy cập nhật lại khóa `'database'` trong `config/database.php` cho khớp.
 
 ## 3. Cấu hình kết nối
 
 Mở `config/database.php` và chỉnh host, port, database, username, password theo MySQL trên máy.
 
-Mặc định XAMPP thường là:
+Mặc định hiện tại:
 - host: `127.0.0.1`
 - port: `3306`
-- database: `lotte_hotel_booking`
+- database: `ks_nhom6`
 - username: `root`
 - password: rỗng (tùy cấu hình XAMPP)
 
@@ -46,7 +47,7 @@ Nếu muốn tự đặt lại mật khẩu bằng PHP CLI, chạy:
 php scripts/create_admin.php "MatKhauMoiCuaBan"
 ```
 
-Nếu đã import SQL trước đó, hãy mở phpMyAdmin → chọn database `lotte_hotel_booking` → tab SQL,
+Nếu đã import SQL trước đó, hãy mở phpMyAdmin → chọn database `ks_nhom6` → tab SQL,
 chạy lệnh cập nhật sau để áp dụng mật khẩu mặc định cho bản ghi Admin hiện có:
 
 ```sql
@@ -111,11 +112,22 @@ scripts/
 
 ## 9. Phạm vi hiện tại
 
-Đã có MVC core, router, PDO, session authentication, CSRF token cho form đăng nhập/đăng xuất và giao diện dashboard. Các mục đặt phòng, phòng, khách hàng, thanh toán, khuyến mãi trong sidebar mới là nhãn điều hướng chờ phát triển, chưa có CRUD.
+Đã có MVC core, router, PDO, session authentication, CSRF token cho form và giao diện dashboard. Các module đặt phòng, phòng, khách hàng, thanh toán và khuyến mãi đã có màn quản trị tương ứng.
+
+## Quản lý khuyến mãi trong Admin
+
+Truy cập **Admin → Khuyến mãi** (`/admin/promotions`) để:
+- Xem và tìm kiếm mã theo code, tên hoặc mô tả; lọc mã đang bật/tắt.
+- Tạo và cập nhật mã giảm theo phần trăm hoặc số tiền cố định.
+- Thiết lập đơn tối thiểu, mức giảm tối đa, giới hạn lượt dùng và thời gian áp dụng.
+- Bật/tắt chương trình bằng thao tác POST có CSRF.
+- Theo dõi lượt đã dùng, trạng thái chưa bắt đầu, đang hoạt động, hết hạn hoặc hết lượt.
+
+Mã khuyến mãi được kiểm tra lại ở server khi tạo booking; số tiền giảm không phụ thuộc vào dữ liệu hiển thị trên trình duyệt.
 
 ## 10. Lưu ý nghiệp vụ
 
-Dashboard chỉ đọc dữ liệu. Chưa triển khai luồng xác nhận booking, chống đặt trùng phòng, check-in/check-out, hoàn tiền hoặc xử lý webhook thanh toán. Quy tắc đã thống nhất cho giai đoạn sau:
+Dashboard và các màn quản trị hiện đọc dữ liệu thật từ MySQL. Hệ thống đã có luồng xác nhận booking, chống đặt trùng phòng, check-in/check-out và xác nhận thanh toán tại quầy. Chưa có tích hợp cổng thanh toán thực tế, webhook hoặc hoàn tiền tự động. Quy tắc hiện tại:
 - Online: chỉ xác nhận khi cổng thanh toán trả về thành công và được xác thực.
 - Pay at hotel: Admin/nhân viên xác nhận sau khi khách đến quầy và thanh toán.
 

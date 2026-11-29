@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= htmlspecialchars(Csrf::token(), ENT_QUOTES, 'UTF-8') ?>">
     <title><?= htmlspecialchars($title ?? 'LOTTE HOTEL HANOI', ENT_QUOTES, 'UTF-8') ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -32,7 +33,6 @@
                 <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                 <span>Check-in 14:00 · Check-out 12:00</span>
             </span>
-            <span class="top-bar-item">Khách sạn 5 sao</span>
             <?php if (Auth::isAdmin()): ?>
                 <a href="<?= BASE_URL ?>/admin" class="top-bar-gold" style="text-decoration: underline;">Trang Quản trị (Admin)</a>
             <?php endif; ?>
@@ -53,7 +53,6 @@
 
         <nav>
             <ul class="nav-links">
-                <li><a href="<?= BASE_URL ?>/" class="nav-link <?= ($activeNav ?? '') === 'home' ? 'active' : '' ?>">Trang chủ</a></li>
                 <li><a href="<?= BASE_URL ?>/rooms" class="nav-link <?= ($activeNav ?? '') === 'rooms' ? 'active' : '' ?>">Phòng &amp; Suites</a></li>
                 <li><a href="<?= BASE_URL ?>/services" class="nav-link <?= ($activeNav ?? '') === 'services' ? 'active' : '' ?>">Dịch vụ &amp; Tiện ích</a></li>
                 <li><a href="<?= BASE_URL ?>/promotions" class="nav-link <?= ($activeNav ?? '') === 'promotions' ? 'active' : '' ?>">Ưu đãi</a></li>
@@ -120,7 +119,6 @@
         </button>
     </div>
     <ul class="mobile-nav-links">
-        <li><a href="<?= BASE_URL ?>/" class="<?= ($activeNav ?? '') === 'home' ? 'active' : '' ?>" style="display:flex;align-items:center;gap:10px;"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span>Trang chủ</span></a></li>
         <li><a href="<?= BASE_URL ?>/rooms" class="<?= ($activeNav ?? '') === 'rooms' ? 'active' : '' ?>" style="display:flex;align-items:center;gap:10px;"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg><span>Phòng &amp; Suites</span></a></li>
         <li><a href="<?= BASE_URL ?>/services" class="<?= ($activeNav ?? '') === 'services' ? 'active' : '' ?>" style="display:flex;align-items:center;gap:10px;"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg><span>Dịch vụ &amp; Tiện ích</span></a></li>
         <li><a href="<?= BASE_URL ?>/promotions" class="<?= ($activeNav ?? '') === 'promotions' ? 'active' : '' ?>" style="display:flex;align-items:center;gap:10px;"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg><span>Ưu đãi</span></a></li>

@@ -1,7 +1,83 @@
 <?php
 declare(strict_types=1);
-final class BookingController extends Controller {
- public function index():void{Auth::requireAdmin();$f=['q'=>trim((string)($_GET['q']??'')),'status'=>(string)($_GET['status']??''),'method'=>(string)($_GET['method']??''),'from'=>(string)($_GET['from']??''),'to'=>(string)($_GET['to']??'')];if(!in_array($f['status'],['pending_payment','pending_hotel_payment','confirmed','checked_in','completed','cancelled'],true))$f['status']='';if(!in_array($f['method'],['online','pay_at_hotel'],true))$f['method']='';foreach(['from','to'] as $k)if($f[$k]!==''&&!preg_match('/^\d{4}-\d{2}-\d{2}$/',$f[$k]))$f[$k]='';$result=(new Booking())->paginate($f,max(1,(int)($_GET['page']??1)));$this->view('admin/bookings/index',['title'=>'Quản lý đặt phòng','activeMenu'=>'bookings','filters'=>$f,'result'=>$result]);}
- public function show():void{Auth::requireAdmin();$id=max(0,(int)($_GET['id']??0));$b=(new Booking())->find($id);if(!$b){http_response_code(404);$this->view('errors/404',['title'=>'Không tìm thấy đơn']);return;}$this->view('admin/bookings/show',['title'=>'Chi tiết đặt phòng','activeMenu'=>'bookings','booking'=>$b]);}
- public function update():void{Auth::requireAdmin();if(!Csrf::verify($_POST['_csrf']??null)){$_SESSION['flash_error']='Phiên làm việc không hợp lệ.';$this->redirect('/admin/bookings');}$id=max(0,(int)($_POST['booking_id']??0));try{(new Booking())->updateWorkflow($id,(string)($_POST['action']??''),(int)(Auth::user()['id']??0));$_SESSION['flash_success']='Đã cập nhật trạng thái đơn đặt phòng.';}catch(Throwable $e){$_SESSION['flash_error']=$e instanceof RuntimeException?$e->getMessage():'Không thể cập nhật đơn. Hãy kiểm tra cấu hình database.';if(!$e instanceof RuntimeException)error_log($e->getMessage());}$this->redirect('/admin/bookings/show?id='.$id);}
+
+final class BookingController extends Controller
+{
+    public function index(): void
+    {
+        Auth::requireAdmin();
+
+        $filters = [
+            'q' => trim((string)$this->requestValue('q', '')),
+            'status' => (string)$this->requestValue('status', ''),
+            'method' => (string)$this->requestValue('method', ''),
+            'from' => (string)$this->requestValue('from', ''),
+            'to' => (string)$this->requestValue('to', ''),
+        ];
+
+        if (!in_array($filters['status'], ['pending_payment', 'pending_hotel_payment', 'confirmed', 'checked_in', 'completed', 'cancelled'], true)) {
+            $filters['status'] = '';
+        }
+        if (!in_array($filters['method'], ['online', 'pay_at_hotel'], true)) {
+            $filters['method'] = '';
+        }
+        foreach (['from', 'to'] as $key) {
+            if ($filters[$key] !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $filters[$key])) {
+                $filters[$key] = '';
+            }
+        }
+
+        $page = max(1, (int)$this->requestValue('page', 1));
+        $result = (new Booking())->paginate($filters, $page);
+
+        $this->view('admin/bookings/index', [
+            'title' => 'Quản lý đặt phòng',
+            'activeMenu' => 'bookings',
+            'filters' => $filters,
+            'result' => $result,
+        ]);
+    }
+
+    public function show(): void
+    {
+        Auth::requireAdmin();
+        $id = max(0, (int)($_GET['id'] ?? 0));
+        $booking = (new Booking())->find($id);
+
+        if (!$booking) {
+            http_response_code(404);
+            $this->view('errors/404', ['title' => 'Không tìm thấy đơn']);
+            return;
+        }
+
+        $this->view('admin/bookings/show', [
+            'title' => 'Chi tiết đặt phòng',
+            'activeMenu' => 'bookings',
+            'booking' => $booking,
+        ]);
+    }
+
+    public function update(): void
+    {
+        Auth::requireAdmin();
+        if (!Csrf::verify($_POST['_csrf'] ?? null)) {
+            $_SESSION['flash_error'] = 'Phiên làm việc không hợp lệ.';
+            $this->redirect('/admin/bookings');
+        }
+
+        $id = max(0, (int)($_POST['booking_id'] ?? 0));
+        try {
+            (new Booking())->updateWorkflow($id, (string)($_POST['action'] ?? ''), (int)(Auth::user()['id'] ?? 0), (string)($_POST['actual_time'] ?? ''));
+            $_SESSION['flash_success'] = 'Đã cập nhật trạng thái đơn đặt phòng.';
+        } catch (Throwable $e) {
+            $_SESSION['flash_error'] = $e instanceof RuntimeException
+                ? $e->getMessage()
+                : 'Không thể cập nhật đơn. Hãy kiểm tra cấu hình database.';
+            if (!$e instanceof RuntimeException) {
+                error_log($e->getMessage());
+            }
+        }
+
+        $this->redirect('/admin/bookings/show?id=' . $id);
+    }
 }

@@ -19,18 +19,28 @@ final class ClientRoomController extends Controller
     public function index(): void
     {
         $filters = [
-            'hotel_id' => trim((string)($_GET['hotel_id'] ?? '')),
-            'guests' => trim((string)($_GET['guests'] ?? '')),
-            'check_in' => trim((string)($_GET['check_in'] ?? '')),
-            'check_out' => trim((string)($_GET['check_out'] ?? '')),
-            'keyword' => trim((string)($_GET['q'] ?? '')),
-            'min_price' => trim((string)($_GET['min_price'] ?? '')),
-            'max_price' => trim((string)($_GET['max_price'] ?? '')),
-            'bed_type' => trim((string)($_GET['bed_type'] ?? '')),
+            'hotel_id' => trim((string)$this->requestValue('hotel_id', '')),
+            'guests' => trim((string)$this->requestValue('guests', '')),
+            'check_in' => trim((string)$this->requestValue('check_in', '')),
+            'check_out' => trim((string)$this->requestValue('check_out', '')),
+            'keyword' => trim((string)$this->requestValue('q', '')),
+            'min_price' => trim((string)$this->requestValue('min_price', '')),
+            'max_price' => trim((string)$this->requestValue('max_price', '')),
+            'bed_type' => trim((string)$this->requestValue('bed_type', '')),
         ];
+
+        if ($filters['check_in'] !== '' && (!$this->isValidDate($filters['check_in']) || $filters['check_in'] < date('Y-m-d'))) {
+            $filters['check_in'] = '';
+        }
+        if ($filters['check_out'] !== '' && (!$this->isValidDate($filters['check_out']) || $filters['check_out'] <= date('Y-m-d'))) {
+            $filters['check_out'] = '';
+        }
 
         // Default check-in/out if only one is filled
         if (!empty($filters['check_in']) && empty($filters['check_out'])) {
+            $filters['check_out'] = date('Y-m-d', strtotime($filters['check_in'] . ' +1 day'));
+        }
+        if (!empty($filters['check_in']) && !empty($filters['check_out']) && $filters['check_out'] <= $filters['check_in']) {
             $filters['check_out'] = date('Y-m-d', strtotime($filters['check_in'] . ' +1 day'));
         }
 
@@ -72,6 +82,14 @@ final class ClientRoomController extends Controller
         $checkOut = trim((string)($_GET['check_out'] ?? date('Y-m-d', strtotime('+2 days'))));
         $guests = max(1, (int)($_GET['guests'] ?? 2));
 
+        if (!$this->isValidDate($checkIn) || $checkIn < date('Y-m-d')) {
+            $checkIn = date('Y-m-d', strtotime('+1 day'));
+        }
+        if (!$this->isValidDate($checkOut) || $checkOut <= $checkIn) {
+            $checkOut = date('Y-m-d', strtotime($checkIn . ' +1 day'));
+        }
+        $guests = min($guests, max(1, (int)$room['max_guests']));
+
         $availableCount = $this->roomTypeModel->checkAvailableRoomsCount($id, $checkIn, $checkOut);
         $reviews = $this->reviewModel->getByRoomType($id);
         $similarRooms = $this->roomTypeModel->getFeatured(3);
@@ -103,7 +121,8 @@ final class ClientRoomController extends Controller
             $this->json(['success' => false, 'message' => 'Dữ liệu không hợp lệ.'], 400);
         }
 
-        if (strtotime($checkOut) <= strtotime($checkIn)) {
+        if (!$this->isValidDate($checkIn) || !$this->isValidDate($checkOut)
+            || $checkIn < date('Y-m-d') || $checkOut <= $checkIn) {
             $this->json(['success' => false, 'message' => 'Ngày trả phòng phải sau ngày nhận phòng.'], 400);
         }
 
@@ -117,6 +136,10 @@ final class ClientRoomController extends Controller
 
     public function toggleWishlist(): void
     {
+        if (!Csrf::verify($_POST['_csrf'] ?? null)) {
+            $this->json(['success' => false, 'message' => 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.'], 419);
+        }
+
         if (!Auth::check()) {
             $this->json(['success' => false, 'message' => 'Vui lòng đăng nhập để lưu phòng yêu thích.'], 401);
         }

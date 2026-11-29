@@ -125,18 +125,25 @@ CREATE TABLE IF NOT EXISTS bookings (
  check_in DATE NOT NULL,
  check_out DATE NOT NULL,
  total_guests TINYINT UNSIGNED NOT NULL DEFAULT 1,
+ total_adults TINYINT UNSIGNED NOT NULL DEFAULT 1,
+ total_children TINYINT UNSIGNED NOT NULL DEFAULT 0,
+ children_ages VARCHAR(100) DEFAULT NULL,
  number_of_nights INT UNSIGNED NOT NULL,
  subtotal DECIMAL(15,2) NOT NULL DEFAULT 0,
  discount_amount DECIMAL(15,2) DEFAULT 0,
  service_amount DECIMAL(15,2) DEFAULT 0,
  total_amount DECIMAL(15,2) NOT NULL DEFAULT 0,
+ deposit_amount DECIMAL(15,2) NOT NULL DEFAULT 0,
+ remaining_amount DECIMAL(15,2) NOT NULL DEFAULT 0,
  payment_method ENUM('online','pay_at_hotel') NOT NULL,
  booking_status ENUM('pending_payment','pending_hotel_payment','confirmed','checked_in','completed','cancelled') DEFAULT 'pending_payment',
- payment_status ENUM('unpaid','paid','failed','refunded') DEFAULT 'unpaid',
+ payment_status ENUM('unpaid','partially_paid','paid','failed','refunded') DEFAULT 'unpaid',
  special_request TEXT,
  cancellation_reason TEXT,
  confirmed_by BIGINT UNSIGNED DEFAULT NULL,
  confirmed_at DATETIME DEFAULT NULL,
+ actual_check_in DATETIME DEFAULT NULL,
+ actual_check_out DATETIME DEFAULT NULL,
  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
  INDEX idx_booking_user (user_id),
@@ -168,6 +175,7 @@ CREATE TABLE IF NOT EXISTS payments (
  booking_id BIGINT UNSIGNED NOT NULL,
  transaction_code VARCHAR(100) UNIQUE,
  payment_method ENUM('online','pay_at_hotel') NOT NULL,
+ payment_type ENUM('deposit','balance','full') NOT NULL DEFAULT 'full',
  amount DECIMAL(15,2) NOT NULL,
  payment_status ENUM('pending','success','failed','refunded') DEFAULT 'pending',
  payment_gateway VARCHAR(100),
@@ -271,13 +279,17 @@ INSERT IGNORE INTO room_types (id,hotel_id,name,description,area,max_guests,bed_
 (1,1,'Deluxe Room','Phòng nghỉ hiện đại, tiện nghi, phù hợp cho 2 khách.',42,2,'1 giường đôi',2500000,'assets/images/rooms/deluxe.jpg'),
 (2,1,'Executive Room','Phòng cao cấp với không gian rộng và tầm nhìn đẹp.',50,2,'1 giường đôi',3500000,'assets/images/rooms/executive.jpg'),
 (3,1,'Presidential Suite','Phòng tổng thống sang trọng với khu vực tiếp khách riêng.',120,4,'2 giường đôi',12000000,'assets/images/rooms/presidential.jpg'),
-(4,1,'Standard Room','Hạng phòng tiêu chuẩn ấm cúng, thiết kế tinh tế với đầy đủ tiện nghi hiện đại, phù hợp cho 2 khách.',35,2,'1 giường đôi',1800000,'assets/images/rooms/standard.jpg');
+(4,1,'Standard Room','Hạng phòng tiêu chuẩn ấm cúng, thiết kế tinh tế với đầy đủ tiện nghi hiện đại, phù hợp cho 2 khách.',35,2,'1 giường đôi',1800000,'assets/images/rooms/standard.jpg'),
+(5,1,'Family Suite','Phòng gia đình rộng rãi, có khu vực sinh hoạt chung, phù hợp cho gia đình tối đa 5 khách.',85,5,'2 giường đôi + sofa bed',6500000,'assets/images/rooms/presidential.jpg'),
+(6,1,'Family Connecting Room','Hai không gian phòng kết nối riêng tư, phù hợp nhóm gia đình hoặc bạn bè tối đa 6 khách.',95,6,'2 giường đôi + 2 giường đơn',7800000,'assets/images/rooms/presidential.jpg'),
+(7,1,'Grand Family Suite','Suite gia đình cao cấp với phòng khách riêng, phù hợp đoàn đông tối đa 8 khách.',150,8,'3 giường đôi + sofa bed',15000000,'assets/images/rooms/presidential.jpg');
 
 INSERT IGNORE INTO rooms (id,room_type_id,room_number,floor_number,status) VALUES
 (1,1,'1201',12,'available'),(2,1,'1202',12,'available'),
 (3,2,'1501',15,'available'),(4,2,'1502',15,'available'),
 (5,3,'2001',20,'available'),
-(6,4,'1001',10,'available'),(7,4,'1002',10,'available'),(8,4,'1003',10,'available');
+(6,4,'1001',10,'available'),(7,4,'1002',10,'available'),(8,4,'1003',10,'available'),
+(9,5,'2101',21,'available'),(10,5,'2102',21,'available'),(11,6,'2201',22,'available'),(12,7,'2301',23,'available');
 
 INSERT IGNORE INTO room_images (id,room_type_id,image_url,is_thumbnail) VALUES
 (1,1,'assets/images/rooms/deluxe.jpg',1),(2,1,'assets/images/rooms/deluxe-2.jpg',0),
@@ -296,7 +308,10 @@ INSERT IGNORE INTO amenities (id,name,icon,description) VALUES
 INSERT IGNORE INTO room_type_amenities (room_type_id,amenity_id) VALUES
 (1,1),(1,2),(1,3),(1,4),(2,1),(2,2),(2,3),(2,4),(2,5),
 (3,1),(3,2),(3,3),(3,4),(3,5),(3,6),
-(4,1),(4,2),(4,3),(4,4),(4,6);
+(4,1),(4,2),(4,3),(4,4),(4,6),
+(5,1),(5,2),(5,3),(5,4),(5,5),(5,6),
+(6,1),(6,2),(6,3),(6,4),(6,6),
+(7,1),(7,2),(7,3),(7,4),(7,5),(7,6);
 
 INSERT IGNORE INTO services (id,name,description,price,image) VALUES
 (1,'Ăn sáng buffet','Buffet sáng tại nhà hàng khách sạn.',350000,'assets/images/services/buffet.jpg'),

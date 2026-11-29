@@ -134,7 +134,9 @@
 
                 <div>
                     <?php if ($booking['payment_status'] === 'paid'): ?>
-                        <span class="status-badge status-paid" style="font-size: 13px; padding: 6px 14px;">Đã thanh toán</span>
+                        <span class="status-badge status-paid" style="font-size: 13px; padding: 6px 14px;">Đã thanh toán đủ</span>
+                    <?php elseif ($booking['payment_status'] === 'partially_paid'): ?>
+                        <span class="status-badge status-paid" style="font-size: 13px; padding: 6px 14px;">Đã cọc <?= number_format((float)($booking['deposit_amount'] ?? 0), 0, ',', '.') ?> ₫ · Còn <?= number_format((float)($booking['remaining_amount'] ?? 0), 0, ',', '.') ?> ₫ tại quầy</span>
                     <?php else: ?>
                         <span class="status-badge status-pending" style="font-size: 13px; padding: 6px 14px;">Chờ thanh toán tại quầy</span>
                     <?php endif; ?>

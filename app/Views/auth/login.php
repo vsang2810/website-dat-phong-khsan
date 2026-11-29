@@ -21,7 +21,7 @@
                 <?php unset($_SESSION['flash_error']); ?>
             <?php endif; ?>
 
-            <form method="post" action="<?= BASE_URL ?>/login" class="login-form">
+            <form method="post" action="<?= BASE_URL ?>/admin/login" class="login-form">
                 <input type="hidden" name="_csrf" value="<?= htmlspecialchars(Csrf::token(), ENT_QUOTES, 'UTF-8') ?>">
                 <label for="email">Địa chỉ email</label>
                 <input id="email" type="email" name="email" placeholder="admin@lottehotel.vn" autocomplete="username" required>

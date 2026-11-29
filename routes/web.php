@@ -11,15 +11,18 @@ $router->post('/contact', [HomeController::class, 'submitContact']);
 
 // Rooms & Availability
 $router->get('/rooms', [ClientRoomController::class, 'index']);
+$router->post('/rooms', [ClientRoomController::class, 'index']);
 $router->get('/room-detail', [ClientRoomController::class, 'detail']);
 $router->get('/api/check-availability', [ClientRoomController::class, 'checkAvailability']);
 $router->post('/api/wishlist-toggle', [ClientRoomController::class, 'toggleWishlist']);
 
 // Booking Flow & Lookup
 $router->get('/booking', [ClientBookingController::class, 'index']);
+$router->post('/booking', [ClientBookingController::class, 'index']);
 $router->post('/booking/checkout', [ClientBookingController::class, 'store']);
 $router->get('/booking/success', [ClientBookingController::class, 'success']);
 $router->get('/booking/lookup', [ClientBookingController::class, 'lookup']);
+$router->post('/booking/lookup', [ClientBookingController::class, 'lookup']);
 $router->post('/booking/cancel', [ClientBookingController::class, 'cancel']);
 $router->post('/api/check-promotion', [ClientBookingController::class, 'checkPromotion']);
 
@@ -40,12 +43,15 @@ $router->get('/wishlist', [ClientAuthController::class, 'wishlist']);
 $router->get('/admin', [DashboardController::class, 'index']);
 $router->get('/admin/login', [AuthController::class, 'showLogin']);
 $router->post('/admin/login', [AuthController::class, 'login']);
+$router->post('/admin/logout', [AuthController::class, 'logout']);
 
 $router->get('/admin/bookings', [BookingController::class, 'index']);
+$router->post('/admin/bookings', [BookingController::class, 'index']);
 $router->get('/admin/bookings/show', [BookingController::class, 'show']);
 $router->post('/admin/bookings/update', [BookingController::class, 'update']);
 
 $router->get('/admin/hotels', [HotelController::class, 'index']);
+$router->post('/admin/hotels', [HotelController::class, 'index']);
 $router->get('/admin/hotel-info', [HotelController::class, 'settings']);
 $router->post('/admin/hotel-info', [HotelController::class, 'updateSettings']);
 $router->get('/admin/hotels/create', [HotelController::class, 'create']);
@@ -55,6 +61,7 @@ $router->post('/admin/hotels/update', [HotelController::class, 'update']);
 $router->post('/admin/hotels/toggle', [HotelController::class, 'toggle']);
 
 $router->get('/admin/room-types', [RoomTypeController::class, 'index']);
+$router->post('/admin/room-types', [RoomTypeController::class, 'index']);
 $router->get('/admin/room-types/create', [RoomTypeController::class, 'create']);
 $router->post('/admin/room-types/store', [RoomTypeController::class, 'store']);
 $router->get('/admin/room-types/edit', [RoomTypeController::class, 'edit']);
@@ -62,6 +69,7 @@ $router->post('/admin/room-types/update', [RoomTypeController::class, 'update'])
 $router->post('/admin/room-types/toggle', [RoomTypeController::class, 'toggle']);
 
 $router->get('/admin/rooms', [RoomController::class, 'index']);
+$router->post('/admin/rooms', [RoomController::class, 'index']);
 $router->get('/admin/rooms/create', [RoomController::class, 'create']);
 $router->post('/admin/rooms/store', [RoomController::class, 'store']);
 $router->get('/admin/rooms/edit', [RoomController::class, 'edit']);
@@ -69,11 +77,21 @@ $router->post('/admin/rooms/update', [RoomController::class, 'update']);
 $router->post('/admin/rooms/status', [RoomController::class, 'status']);
 
 $router->get('/admin/customers', [CustomerController::class, 'index']);
+$router->post('/admin/customers', [CustomerController::class, 'index']);
 $router->get('/admin/customers/show', [CustomerController::class, 'show']);
 $router->get('/admin/customers/edit', [CustomerController::class, 'edit']);
 $router->post('/admin/customers/update', [CustomerController::class, 'update']);
 $router->post('/admin/customers/status', [CustomerController::class, 'status']);
 
 $router->get('/admin/payments', [PaymentController::class, 'index']);
+$router->post('/admin/payments', [PaymentController::class, 'index']);
 $router->get('/admin/payments/show', [PaymentController::class, 'show']);
 $router->post('/admin/payments/confirm-hotel', [PaymentController::class, 'confirmHotelPayment']);
+
+$router->get('/admin/promotions', [PromotionController::class, 'index']);
+$router->post('/admin/promotions', [PromotionController::class, 'index']);
+$router->get('/admin/promotions/create', [PromotionController::class, 'create']);
+$router->post('/admin/promotions/store', [PromotionController::class, 'store']);
+$router->get('/admin/promotions/edit', [PromotionController::class, 'edit']);
+$router->post('/admin/promotions/update', [PromotionController::class, 'update']);
+$router->post('/admin/promotions/toggle', [PromotionController::class, 'toggle']);

@@ -146,7 +146,10 @@ final class Booking extends Model
             $roomTypeId = (int)$data['room_type_id'];
             $checkIn = $data['check_in'];
             $checkOut = $data['check_out'];
-            $totalGuests = max(1, (int)($data['total_guests'] ?? 1));
+            $totalAdults = max(1, (int)($data['total_adults'] ?? 1));
+            $totalChildren = max(0, (int)($data['total_children'] ?? 0));
+            $totalGuests = $totalAdults + $totalChildren;
+            $childrenAges = trim((string)($data['children_ages'] ?? ''));
             $guestName = trim($data['guest_name']);
             $guestEmail = trim($data['guest_email']);
             $guestPhone = trim($data['guest_phone']);
@@ -183,6 +186,31 @@ final class Booking extends Model
                 throw new RuntimeException('Loại phòng được chọn không khả dụng.');
             }
 
+            $checkInDate = DateTimeImmutable::createFromFormat('!Y-m-d', (string)$checkIn);
+            $checkOutDate = DateTimeImmutable::createFromFormat('!Y-m-d', (string)$checkOut);
+            $dateErrors = DateTimeImmutable::getLastErrors();
+            if ($checkInDate === false || $checkOutDate === false
+                || ($dateErrors !== false && ($dateErrors['warning_count'] > 0 || $dateErrors['error_count'] > 0))
+                || $checkInDate->format('Y-m-d') !== $checkIn
+                || $checkOutDate->format('Y-m-d') !== $checkOut
+                || $checkInDate->format('Y-m-d') < date('Y-m-d')
+                || $checkOutDate <= $checkInDate) {
+                throw new RuntimeException('Ngày nhận và ngày trả phòng không hợp lệ. Ngày nhận không được ở quá khứ và ngày trả phải sau ngày nhận.');
+            }
+
+            if ($totalGuests > (int)$roomType['max_guests']) {
+                throw new RuntimeException('Số lượng khách vượt quá sức chứa của hạng phòng đã chọn.');
+            }
+            if ($totalChildren > 0) {
+                $ages = array_values(array_filter(array_map('trim', explode(',', $childrenAges)), static fn(string $age): bool => $age !== ''));
+                if (count($ages) !== $totalChildren || count(array_filter($ages, static fn(string $age): bool => !ctype_digit($age) || (int)$age < 0 || (int)$age > 11)) > 0) {
+                    throw new RuntimeException('Trẻ em được tính từ 0 đến 11 tuổi. Vui lòng nhập đủ tuổi của từng trẻ.');
+                }
+                $childrenAges = implode(',', array_map('intval', $ages));
+            } else {
+                $childrenAges = null;
+            }
+
             $hotelId = (int)$roomType['hotel_id'];
 
             // Find an available physical room
@@ -213,8 +241,8 @@ final class Booking extends Model
             }
 
             // Calculate nights
-            $inDate = new DateTimeImmutable($checkIn);
-            $outDate = new DateTimeImmutable($checkOut);
+            $inDate = $checkInDate;
+            $outDate = $checkOutDate;
             $diff = $inDate->diff($outDate);
             $numberOfNights = max(1, (int)$diff->days);
 
@@ -254,32 +282,47 @@ final class Booking extends Model
             $promotionId = null;
             if (!empty($data['promotion_code'])) {
                 $promoCode = trim($data['promotion_code']);
+                // Lock the promotion row while creating the booking so the usage limit
+                // cannot be exceeded by two bookings at the same time.
                 $promoStmt = $this->db->prepare(
                     "SELECT * FROM promotions
                      WHERE UPPER(code) = UPPER(:code)
                        AND status = 'active'
                        AND NOW() BETWEEN start_date AND end_date
                        AND (usage_limit IS NULL OR used_count < usage_limit)
-                     LIMIT 1"
+                     LIMIT 1
+                     FOR UPDATE"
                 );
                 $promoStmt->execute(['code' => $promoCode]);
                 $promo = $promoStmt->fetch();
 
-                if ($promo && $roomSubtotal >= (float)$promo['min_order_value']) {
-                    $promotionId = (int)$promo['id'];
-                    if ($promo['discount_type'] === 'percentage') {
-                        $discountAmount = ($roomSubtotal * (float)$promo['discount_value']) / 100;
-                        if ($promo['max_discount'] !== null && (float)$promo['max_discount'] > 0) {
-                            $discountAmount = min($discountAmount, (float)$promo['max_discount']);
-                        }
-                    } else {
-                        $discountAmount = min((float)$promo['discount_value'], $roomSubtotal);
+                if (!$promo) {
+                    throw new RuntimeException('Mã ưu đãi không tồn tại, đã hết hạn hoặc đã hết lượt sử dụng.');
+                }
+
+                if ($roomSubtotal < (float)$promo['min_order_value']) {
+                    throw new RuntimeException(
+                        'Đơn phòng chưa đạt giá trị tối thiểu '
+                        . number_format((float)$promo['min_order_value'], 0, ',', '.')
+                        . ' VNĐ để áp dụng mã này.'
+                    );
+                }
+
+                $promotionId = (int)$promo['id'];
+                if ($promo['discount_type'] === 'percentage') {
+                    $discountAmount = ($roomSubtotal * (float)$promo['discount_value']) / 100;
+                    if ($promo['max_discount'] !== null && (float)$promo['max_discount'] > 0) {
+                        $discountAmount = min($discountAmount, (float)$promo['max_discount']);
                     }
+                } else {
+                    $discountAmount = min((float)$promo['discount_value'], $roomSubtotal);
                 }
             }
 
             // Total amount
             $totalAmount = max(0.0, $roomSubtotal - $discountAmount + $serviceAmount);
+            $depositAmount = $paymentMethod === 'online' ? round($totalAmount * 0.30, 2) : 0.0;
+            $remainingAmount = max(0.0, $totalAmount - $depositAmount);
 
             // Generate unique booking code
             do {
@@ -291,7 +334,7 @@ final class Booking extends Model
             // Determine status based on payment method
             if ($paymentMethod === 'online') {
                 $bookingStatus = 'confirmed';
-                $paymentStatus = 'paid';
+                $paymentStatus = 'partially_paid';
             } else {
                 $bookingStatus = 'pending_hotel_payment';
                 $paymentStatus = 'unpaid';
@@ -301,13 +344,13 @@ final class Booking extends Model
             $insBooking = $this->db->prepare(
                 "INSERT INTO bookings (
                     booking_code, user_id, hotel_id, promotion_id, guest_name, guest_email,
-                    guest_phone, check_in, check_out, total_guests, number_of_nights,
-                    subtotal, discount_amount, service_amount, total_amount,
+                    guest_phone, check_in, check_out, total_guests, total_adults, total_children, children_ages, number_of_nights,
+                    subtotal, discount_amount, service_amount, total_amount, deposit_amount, remaining_amount,
                     payment_method, booking_status, payment_status, special_request, confirmed_at
                 ) VALUES (
                     :booking_code, :user_id, :hotel_id, :promotion_id, :guest_name, :guest_email,
-                    :guest_phone, :check_in, :check_out, :total_guests, :number_of_nights,
-                    :subtotal, :discount_amount, :service_amount, :total_amount,
+                    :guest_phone, :check_in, :check_out, :total_guests, :total_adults, :total_children, :children_ages, :number_of_nights,
+                    :subtotal, :discount_amount, :service_amount, :total_amount, :deposit_amount, :remaining_amount,
                     :payment_method, :booking_status, :payment_status, :special_request, :confirmed_at
                 )"
             );
@@ -322,11 +365,16 @@ final class Booking extends Model
                 'check_in' => $checkIn,
                 'check_out' => $checkOut,
                 'total_guests' => $totalGuests,
+                'total_adults' => $totalAdults,
+                'total_children' => $totalChildren,
+                'children_ages' => $childrenAges,
                 'number_of_nights' => $numberOfNights,
                 'subtotal' => $roomSubtotal,
                 'discount_amount' => $discountAmount,
                 'service_amount' => $serviceAmount,
                 'total_amount' => $totalAmount,
+                'deposit_amount' => $depositAmount,
+                'remaining_amount' => $remainingAmount,
                 'payment_method' => $paymentMethod,
                 'booking_status' => $bookingStatus,
                 'payment_status' => $paymentStatus,
@@ -375,10 +423,10 @@ final class Booking extends Model
             // Insert payment record
             $insPayment = $this->db->prepare(
                 "INSERT INTO payments (
-                    booking_id, transaction_code, payment_method, amount,
+                    booking_id, transaction_code, payment_method, payment_type, amount,
                     payment_status, payment_gateway, paid_at, note
                 ) VALUES (
-                    :booking_id, :txn_code, :method, :amount,
+                    :booking_id, :txn_code, :method, :payment_type, :amount,
                     :status, :gateway, :paid_at, :note
                 )"
             );
@@ -388,7 +436,8 @@ final class Booking extends Model
                     'booking_id' => $bookingId,
                     'txn_code' => $txnCode,
                     'method' => 'online',
-                    'amount' => $totalAmount,
+                    'payment_type' => 'deposit',
+                    'amount' => $depositAmount,
                     'status' => 'success',
                     'gateway' => 'Cổng thanh toán trực tuyến Lotte Pay / QR Banking',
                     'paid_at' => date('Y-m-d H:i:s'),
@@ -399,6 +448,7 @@ final class Booking extends Model
                     'booking_id' => $bookingId,
                     'txn_code' => $txnCode,
                     'method' => 'pay_at_hotel',
+                    'payment_type' => 'full',
                     'amount' => $totalAmount,
                     'status' => 'pending',
                     'gateway' => 'Thanh toán tại quầy',
@@ -470,7 +520,7 @@ final class Booking extends Model
         }
     }
 
-    public function updateWorkflow(int $id, string $action, int $staff): void
+    public function updateWorkflow(int $id, string $action, int $staff, string $actualTime = ''): void
     {
         $this->db->beginTransaction();
         try {
@@ -491,7 +541,7 @@ final class Booking extends Model
                 if ($method !== 'online' || $status !== 'pending_payment' || !$paid) {
                     throw new RuntimeException('Chỉ xác nhận đơn thanh toán online đã thanh toán thành công.');
                 }
-                $this->db->prepare("UPDATE bookings SET payment_status='paid',booking_status='confirmed',confirmed_by=:staff,confirmed_at=NOW() WHERE id=:id")
+                $this->db->prepare("UPDATE bookings SET payment_status='paid',remaining_amount=0,booking_status='confirmed',confirmed_by=:staff,confirmed_at=NOW() WHERE id=:id")
                     ->execute(['staff' => $staff, 'id' => $id]);
             } elseif ($action === 'confirm_hotel_payment') {
                 if ($method !== 'pay_at_hotel' || $status !== 'pending_hotel_payment') {
@@ -507,12 +557,31 @@ final class Booking extends Model
                     $this->db->prepare("INSERT INTO payments(booking_id,payment_method,amount,payment_status,paid_at,confirmed_by,note) VALUES(:id,'pay_at_hotel',:amount,'success',NOW(),:staff,'Admin xác nhận đã thu tại quầy')")
                         ->execute(['id' => $id, 'amount' => $b['total_amount'], 'staff' => $staff]);
                 }
-                $this->db->prepare("UPDATE bookings SET payment_status='paid',booking_status='confirmed',confirmed_by=:staff,confirmed_at=NOW() WHERE id=:id")
+                $this->db->prepare("UPDATE bookings SET payment_status='paid',remaining_amount=0,booking_status='confirmed',confirmed_by=:staff,confirmed_at=NOW() WHERE id=:id")
                     ->execute(['staff' => $staff, 'id' => $id]);
             } elseif ($action === 'check_in' && $status === 'confirmed') {
-                $this->setStatus($id, 'checked_in');
+                $checkInTimestamp = $actualTime !== '' ? strtotime($actualTime) : time();
+                if ($checkInTimestamp === false) {
+                    throw new RuntimeException('Thời gian nhận phòng không hợp lệ.');
+                }
+                $checkInAt = date('Y-m-d H:i:s', $checkInTimestamp);
+                if ((float)$b['remaining_amount'] > 0) {
+                    $this->db->prepare("INSERT INTO payments(booking_id,payment_method,payment_type,amount,payment_status,paid_at,confirmed_by,note) VALUES(:id,'pay_at_hotel','balance',:amount,'success',NOW(),:staff,'Thu phần còn lại khi nhận phòng')")
+                        ->execute(['id' => $id, 'amount' => $b['remaining_amount'], 'staff' => $staff]);
+                }
+                $this->db->prepare("UPDATE bookings SET payment_status='paid',remaining_amount=0,booking_status='checked_in',actual_check_in=:actual_time,confirmed_by=:staff WHERE id=:id")
+                    ->execute(['actual_time' => $checkInAt, 'staff' => $staff, 'id' => $id]);
             } elseif ($action === 'complete' && $status === 'checked_in') {
-                $this->setStatus($id, 'completed');
+                $checkOutTimestamp = $actualTime !== '' ? strtotime($actualTime) : time();
+                if ($checkOutTimestamp === false) {
+                    throw new RuntimeException('Thời gian trả phòng không hợp lệ.');
+                }
+                $checkOutAt = date('Y-m-d H:i:s', $checkOutTimestamp);
+                if (!empty($b['actual_check_in']) && $checkOutAt <= $b['actual_check_in']) {
+                    throw new RuntimeException('Giờ trả phòng phải sau giờ nhận phòng thực tế.');
+                }
+                $this->db->prepare("UPDATE bookings SET booking_status='completed',actual_check_out=:actual_time WHERE id=:id")
+                    ->execute(['actual_time' => $checkOutAt, 'id' => $id]);
             } elseif ($action === 'cancel' && in_array($status, ['pending_payment', 'pending_hotel_payment', 'confirmed'], true)) {
                 $this->setStatus($id, 'cancelled');
             } else {

@@ -18,7 +18,7 @@ $statusLabels = [
 <?php if (!empty($_SESSION['flash_error'])): ?><div class="alert-error"><?= $esc($_SESSION['flash_error']) ?></div><?php unset($_SESSION['flash_error']); endif; ?>
 
 <div class="panel booking-filter-panel">
-    <form method="get" action="<?= BASE_URL ?>/admin/rooms" class="simple-filter">
+    <form method="post" action="<?= BASE_URL ?>/admin/rooms" class="simple-filter">
         <input type="search" name="q" value="<?= $esc($filters['q']) ?>" placeholder="Tìm mã phòng, hạng phòng, ghi chú...">
         <select name="room_type_id"><option value="">Tất cả hạng phòng</option>
             <?php foreach ($roomTypes as $type): ?><option value="<?= (int)$type['id'] ?>" <?= $filters['room_type_id']===(string)$type['id']?'selected':'' ?>><?= $esc($type['name']) ?></option><?php endforeach; ?>

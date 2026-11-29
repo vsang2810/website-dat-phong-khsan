@@ -54,7 +54,7 @@
 
 <!-- FILTER -->
 <div class="panel booking-filter-panel">
-    <form method="get" action="<?= BASE_URL ?>/admin/room-types" class="simple-filter">
+    <form method="post" action="<?= BASE_URL ?>/admin/room-types" class="simple-filter">
         <input type="search" name="q" value="<?= htmlspecialchars($q, ENT_QUOTES, 'UTF-8') ?>" placeholder="Tìm theo tên hạng phòng, loại giường, mô tả...">
         <select name="status">
             <option value="">Tất cả trạng thái</option>
