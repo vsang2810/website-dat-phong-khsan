@@ -77,7 +77,13 @@ final class CustomerController extends Controller
 
         try {
             (new Customer())->updateProfile($id, $data);
-            $_SESSION['flash_success'] = 'Đã cập nhật thông tin khách hàng.';
+            $newPassword = (string)($_POST['new_password'] ?? '');
+            if ($newPassword !== '') {
+                (new Customer())->adminResetPassword($id, $newPassword);
+                $_SESSION['flash_success'] = 'Đã cập nhật thông tin và cấp mật khẩu mới cho khách hàng.';
+            } else {
+                $_SESSION['flash_success'] = 'Đã cập nhật thông tin khách hàng.';
+            }
             $this->redirect('/admin/customers/show?id=' . $id);
         } catch (Throwable $e) {
             $_SESSION['flash_error'] = $e instanceof RuntimeException ? $e->getMessage() : 'Không thể cập nhật khách hàng.';
@@ -102,5 +108,25 @@ final class CustomerController extends Controller
             if (!$e instanceof RuntimeException) error_log($e->getMessage());
         }
         $this->redirect('/admin/customers');
+    }
+
+    public function resetPassword(): void
+    {
+        Auth::requireAdmin();
+        $id = max(0, (int)($_POST['id'] ?? 0));
+        if (!Csrf::verify($_POST['_csrf'] ?? null)) {
+            $_SESSION['flash_error'] = 'Phiên làm việc không hợp lệ.';
+            $this->redirect('/admin/customers/show?id=' . $id);
+        }
+
+        $newPassword = (string)($_POST['new_password'] ?? '');
+        try {
+            (new Customer())->adminResetPassword($id, $newPassword);
+            $_SESSION['flash_success'] = 'Đã đặt lại mật khẩu mới cho khách hàng: ' . $newPassword;
+        } catch (Throwable $e) {
+            $_SESSION['flash_error'] = $e instanceof RuntimeException ? $e->getMessage() : 'Không thể đặt lại mật khẩu.';
+        }
+
+        $this->redirect('/admin/customers/show?id=' . $id);
     }
 }

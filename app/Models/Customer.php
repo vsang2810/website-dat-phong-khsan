@@ -43,7 +43,7 @@ final class Customer extends Model
     public function find(int $id): ?array
     {
         $stmt = $this->db->prepare(
-            "SELECT u.id,u.full_name,u.email,u.phone,u.gender,u.status,u.created_at,u.updated_at,
+            "SELECT u.id,u.full_name,u.email,u.phone,u.gender,u.role,u.status,u.password_hash,u.created_at,u.updated_at,
                     COUNT(DISTINCT b.id) booking_count,
                     COALESCE(SUM(CASE WHEN b.booking_status <> 'cancelled' THEN b.total_amount ELSE 0 END),0) booking_value
              FROM users u LEFT JOIN bookings b ON b.user_id=u.id
@@ -177,6 +177,22 @@ final class Customer extends Model
             $check->execute(['id' => $id]);
             if (!$check->fetchColumn()) throw new RuntimeException('Không tìm thấy khách hàng.');
         }
+    }
+
+    public function adminResetPassword(int $id, string $newPassword): void
+    {
+        if (strlen($newPassword) < 6) {
+            throw new RuntimeException('Mật khẩu mới phải có ít nhất 6 ký tự.');
+        }
+        $check = $this->db->prepare("SELECT id FROM users WHERE id = :id AND role = 'customer' LIMIT 1");
+        $check->execute(['id' => $id]);
+        if (!$check->fetchColumn()) {
+            throw new RuntimeException('Không tìm thấy khách hàng.');
+        }
+
+        $hash = password_hash($newPassword, PASSWORD_DEFAULT);
+        $stmt = $this->db->prepare("UPDATE users SET password_hash = :hash WHERE id = :id AND role = 'customer'");
+        $stmt->execute(['hash' => $hash, 'id' => $id]);
     }
 
     public function createPasswordResetToken(string $email): ?string

@@ -9,6 +9,7 @@
 <label><span>Email *</span><input type="email" name="email" required maxlength="150" value="<?= $esc($customer['email']) ?>"></label>
 <label><span>Số điện thoại</span><input type="tel" name="phone" maxlength="20" value="<?= $esc($customer['phone']) ?>" pattern="[0-9+\s().-]{8,20}"></label>
 <label><span>Giới tính</span><select name="gender"><option value="other" <?= $customer['gender']==='other'?'selected':'' ?>>Khác / Chưa xác định</option><option value="male" <?= $customer['gender']==='male'?'selected':'' ?>>Nam</option><option value="female" <?= $customer['gender']==='female'?'selected':'' ?>>Nữ</option></select></label>
+<label class="wide"><span>Đặt lại mật khẩu mới (Để trống nếu giữ nguyên mật khẩu cũ)</span><input type="text" name="new_password" minlength="6" placeholder="Nhập mật khẩu mới tối thiểu 6 ký tự nếu cần cấp lại cho khách..."></label>
 </div>
 <div class="workflow-hint hint-warn">Thay đổi thông tin hồ sơ không sửa tên, email hoặc số điện thoại đã được lưu trong các đơn đặt phòng trước đây. Lịch sử giao dịch được giữ nguyên.</div>
 <div class="form-footer"><a class="btn-reset" href="<?= BASE_URL ?>/admin/customers/show?id=<?= (int)$customer['id'] ?>">Hủy</a><button class="btn-primary" type="submit">Lưu thay đổi</button></div>

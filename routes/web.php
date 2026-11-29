@@ -93,6 +93,7 @@ $router->get('/admin/customers/show', [CustomerController::class, 'show']);
 $router->get('/admin/customers/edit', [CustomerController::class, 'edit']);
 $router->post('/admin/customers/update', [CustomerController::class, 'update']);
 $router->post('/admin/customers/status', [CustomerController::class, 'status']);
+$router->post('/admin/customers/reset-password', [CustomerController::class, 'resetPassword']);
 
 $router->get('/admin/payments', [PaymentController::class, 'index']);
 $router->post('/admin/payments', [PaymentController::class, 'index']);
