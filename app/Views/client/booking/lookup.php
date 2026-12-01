@@ -153,7 +153,9 @@
 
                 <!-- CANCELLATION OPTION -->
                 <?php
-                    $isCancellable = in_array($booking['booking_status'], ['pending_payment', 'pending_hotel_payment', 'confirmed'], true)
+                    $isNonRefundable = str_contains((string)($booking['special_request'] ?? ''), 'Gói không hoàn hủy');
+                    $isCancellable = !$isNonRefundable
+                        && in_array($booking['booking_status'], ['pending_payment', 'pending_hotel_payment', 'confirmed'], true)
                         && strtotime($booking['check_in']) > strtotime(date('Y-m-d'));
                 ?>
 

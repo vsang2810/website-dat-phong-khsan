@@ -59,6 +59,45 @@
                 </select>
             </div>
 
+            <div class="form-group">
+                <label class="form-label" for="filterMinPrice">Giá từ (₫/đêm)</label>
+                <input type="number" name="min_price" id="filterMinPrice" class="form-control" min="0" step="100000" value="<?= htmlspecialchars($filters['min_price'] ?? '') ?>" placeholder="VD: 1500000">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="filterMaxPrice">Đến giá (₫/đêm)</label>
+                <input type="number" name="max_price" id="filterMaxPrice" class="form-control" min="0" step="100000" value="<?= htmlspecialchars($filters['max_price'] ?? '') ?>" placeholder="VD: 5000000">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="filterAmenity">Tiện ích</label>
+                <select name="amenity_id" id="filterAmenity" class="form-select">
+                    <option value="">Tất cả tiện ích</option>
+                    <?php foreach (($amenities ?? []) as $am): ?>
+                        <option value="<?= (int)$am['id'] ?>" <?= (($filters['amenity_id'] ?? '') === (string)$am['id']) ? 'selected' : '' ?>>
+                            <?= htmlspecialchars((string)$am['name']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="filterSort">Sắp xếp theo</label>
+                <select name="sort" id="filterSort" class="form-select">
+                    <option value="price_asc" <?= (($filters['sort'] ?? 'price_asc') === 'price_asc') ? 'selected' : '' ?>>Giá thấp đến cao</option>
+                    <option value="price_desc" <?= (($filters['sort'] ?? '') === 'price_desc') ? 'selected' : '' ?>>Giá cao đến thấp</option>
+                    <option value="rating_desc" <?= (($filters['sort'] ?? '') === 'rating_desc') ? 'selected' : '' ?>>Đánh giá cao nhất</option>
+                    <option value="area_desc" <?= (($filters['sort'] ?? '') === 'area_desc') ? 'selected' : '' ?>>Diện tích rộng nhất</option>
+                </select>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 8px; padding-top: 22px;">
+                <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; white-space: nowrap;">
+                    <input type="checkbox" name="only_available" value="1" <?= !empty($filters['only_available']) ? 'checked' : '' ?>>
+                    <span>Chỉ hiện phòng còn trống</span>
+                </label>
+            </div>
+
             <div style="display: flex; gap: 8px;">
                 <button type="submit" class="btn btn-primary" style="height: 48px; padding: 0 20px;">
                     <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -121,7 +160,21 @@
                     </div>
 
                     <div class="room-card-body">
-                        <span class="room-card-hotel"><?= htmlspecialchars($room['hotel_name']) ?></span>
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 2px;">
+                            <span class="room-card-hotel" style="margin-bottom: 0;"><?= htmlspecialchars($room['hotel_name']) ?></span>
+                            <?php
+                                $revCount = (int)($room['review_count'] ?? 0);
+                                $avgRating = $revCount > 0 ? round((float)$room['avg_rating'], 1) : 0;
+                                $ratingWord = $avgRating >= 4.5 ? 'Tuyệt hảo' : ($avgRating >= 4.0 ? 'Rất tốt' : ($avgRating >= 3.0 ? 'Hài lòng' : 'Khá'));
+                            ?>
+                            <?php if ($revCount > 0): ?>
+                                <span class="tabular-nums" style="display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--dark); background: var(--primary-soft); padding: 2px 8px; border-radius: 999px;">
+                                    <span style="color: var(--gold);">★</span> <?= number_format($avgRating, 1) ?> · <?= $ratingWord ?> <small style="font-weight: 400; color: var(--text-muted);">(<?= $revCount ?>)</small>
+                                </span>
+                            <?php else: ?>
+                                <span style="font-size: 11px; color: var(--text-muted);">Chưa có đánh giá</span>
+                            <?php endif; ?>
+                        </div>
                         <h3 class="room-card-title">
                             <a href="<?= BASE_URL ?>/room-detail?id=<?= (int)$room['id'] ?>"><?= htmlspecialchars($room['name']) ?></a>
                         </h3>

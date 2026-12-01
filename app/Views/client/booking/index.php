@@ -88,9 +88,26 @@
                             </select>
                         </div>
                         <div class="form-group">
+                            <label class="form-label" for="bookingRoomQty">Số lượng phòng</label>
+                            <?php $maxSelectableRooms = max(1, min(5, (int)$availableCount)); ?>
+                            <select name="room_quantity" id="bookingRoomQty" class="form-select" data-max-guests-per-room="<?= (int)$room['max_guests'] ?>">
+                                <?php for ($rq = 1; $rq <= $maxSelectableRooms; $rq++): ?>
+                                    <option value="<?= $rq ?>" <?= (($roomQuantity ?? 1) == $rq) ? 'selected' : '' ?>><?= $rq ?> phòng</option>
+                                <?php endfor; ?>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="bookingRatePlan">Chính sách hủy phòng</label>
+                            <select name="rate_plan" id="bookingRatePlan" class="form-select">
+                                <option value="flexible" selected>Gói Linh hoạt · Miễn phí hủy trước ngày nhận</option>
+                                <option value="non_refundable">Gói Tiết kiệm (-5% tiền phòng) · Không hoàn hủy</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
                             <label class="form-label" for="bookingAdults">Người lớn</label>
+                            <?php $maxCap = (int)$room['max_guests'] * max(1, (int)($roomQuantity ?? 1)); ?>
                             <select name="total_adults" id="bookingAdults" class="form-select">
-                                <?php for ($i = 1; $i <= (int)$room['max_guests']; $i++): ?>
+                                <?php for ($i = 1; $i <= $maxCap; $i++): ?>
                                     <option value="<?= $i ?>" <?= ($adults == $i) ? 'selected' : '' ?>><?= $i ?> người lớn</option>
                                 <?php endfor; ?>
                             </select>
@@ -98,7 +115,7 @@
                         <div class="form-group">
                             <label class="form-label" for="bookingChildren">Trẻ em <small style="font-weight:400;color:var(--text-muted);">(0–11 tuổi)</small></label>
                             <select name="total_children" id="bookingChildren" class="form-select">
-                                <?php for ($i = 0; $i <= (int)$room['max_guests'] - 1; $i++): ?>
+                                <?php for ($i = 0; $i <= $maxCap - 1; $i++): ?>
                                     <option value="<?= $i ?>" <?= ($children == $i) ? 'selected' : '' ?>><?= $i ?> trẻ em</option>
                                 <?php endfor; ?>
                             </select>
@@ -317,12 +334,17 @@
 
                     <div class="booking-calc-row">
                         <span>Thời gian lưu trú:</span>
-                        <span><strong id="calcNights"><?= $nights ?></strong> đêm</span>
+                        <span><strong id="calcNights"><?= $nights ?></strong> đêm · <strong id="calcRoomQty"><?= (int)($roomQuantity ?? 1) ?></strong> phòng</span>
                     </div>
 
                     <div class="booking-calc-row">
                         <span>Tiền phòng tạm tính:</span>
-                        <strong id="calcRoomSubtotal"><?= number_format((float)$room['base_price'] * $nights, 0, ',', '.') ?> ₫</strong>
+                        <strong id="calcRoomSubtotal"><?= number_format((float)$room['base_price'] * $nights * max(1, (int)($roomQuantity ?? 1)), 0, ',', '.') ?> ₫</strong>
+                    </div>
+
+                    <div class="booking-calc-row" style="font-size: 12px; color: var(--text-muted);">
+                        <span>Trong đó (8% VAT &amp; 5% phí DV):</span>
+                        <span id="calcIncludedTax" class="tabular-nums"><?= number_format(round(((float)$room['base_price'] * $nights * max(1, (int)($roomQuantity ?? 1))) * (0.13 / 1.13)), 0, ',', '.') ?> ₫</span>
                     </div>
 
                     <div class="booking-calc-row">
@@ -331,7 +353,7 @@
                     </div>
 
                     <div class="booking-calc-row" style="color: var(--success);">
-                        <span>Chiết khấu ưu đãi:</span>
+                        <span>Ưu đãi &amp; Gói giá:</span>
                         <strong id="calcDiscount">0 ₫</strong>
                     </div>
 

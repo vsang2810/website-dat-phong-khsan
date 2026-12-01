@@ -39,6 +39,7 @@ final class ClientBookingController extends Controller
         $adults = max(1, (int)$this->requestValue('adults', $this->requestValue('guests', 2)));
         $children = max(0, (int)$this->requestValue('children', 0));
         $guests = $adults + $children;
+        $roomQuantity = max(1, min(5, (int)$this->requestValue('room_quantity', 1)));
 
         $inDate = new DateTimeImmutable($checkIn);
         $outDate = new DateTimeImmutable($checkOut);
@@ -61,6 +62,7 @@ final class ClientBookingController extends Controller
             'guests' => $guests,
             'adults' => $adults,
             'children' => $children,
+            'roomQuantity' => $roomQuantity,
             'nights' => $nights,
             'availableCount' => $availableCount,
             'availableFloors' => $availableFloors,
@@ -80,6 +82,8 @@ final class ClientBookingController extends Controller
         }
 
         $roomTypeId = (int)($_POST['room_type_id'] ?? 0);
+        $roomQuantity = max(1, min(5, (int)($_POST['room_quantity'] ?? 1)));
+        $ratePlan = ($_POST['rate_plan'] ?? 'flexible') === 'non_refundable' ? 'non_refundable' : 'flexible';
         $checkIn = trim((string)($_POST['check_in'] ?? ''));
         $checkOut = trim((string)($_POST['check_out'] ?? ''));
         $totalAdults = max(1, (int)($_POST['total_adults'] ?? 1));
@@ -103,6 +107,12 @@ final class ClientBookingController extends Controller
         if ($preferredFloor !== '' && ctype_digit($preferredFloor)) {
             $metaNotes[] = 'Tầng ưu tiên: Tầng ' . (int)$preferredFloor;
         }
+        if ($roomQuantity > 1) {
+            $metaNotes[] = 'Số lượng: ' . $roomQuantity . ' phòng';
+        }
+        $metaNotes[] = $ratePlan === 'non_refundable'
+            ? 'Gói không hoàn hủy (-5%)'
+            : 'Gói linh hoạt: Miễn phí hủy trước ngày nhận phòng';
         if ($metaNotes) {
             $scheduleNote = implode(' | ', $metaNotes);
             $specialRequest = $specialRequest !== ''
@@ -152,6 +162,8 @@ final class ClientBookingController extends Controller
         try {
             $result = $this->bookingModel->createCustomerBooking([
                 'room_type_id' => $roomTypeId,
+                'room_quantity' => $roomQuantity,
+                'rate_plan' => $ratePlan,
                 'check_in' => $checkIn,
                 'check_out' => $checkOut,
                 'total_guests' => $totalGuests,

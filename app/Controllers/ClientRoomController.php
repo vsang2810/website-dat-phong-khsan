@@ -28,6 +28,9 @@ final class ClientRoomController extends Controller
             'max_price' => trim((string)$this->requestValue('max_price', '')),
             'bed_type' => trim((string)$this->requestValue('bed_type', '')),
             'floor' => trim((string)$this->requestValue('floor', '')),
+            'amenity_id' => trim((string)$this->requestValue('amenity_id', '')),
+            'only_available' => trim((string)$this->requestValue('only_available', '')),
+            'sort' => trim((string)$this->requestValue('sort', 'price_asc')),
         ];
 
         if ($filters['check_in'] !== '' && (!$this->isValidDate($filters['check_in']) || $filters['check_in'] < date('Y-m-d'))) {
@@ -48,6 +51,7 @@ final class ClientRoomController extends Controller
         $roomTypes = $this->roomTypeModel->getActiveList($filters);
         $hotels = $this->hotelModel->all();
         $floors = $this->roomTypeModel->getActiveFloors();
+        $amenities = $this->roomTypeModel->allAmenities();
 
         // Mark wishlisted rooms if user logged in
         $userId = Auth::id();
@@ -62,6 +66,7 @@ final class ClientRoomController extends Controller
             'roomTypes' => $roomTypes,
             'hotels' => $hotels,
             'floors' => $floors,
+            'amenities' => $amenities,
             'filters' => $filters,
             'activeNav' => 'rooms',
         ], 'client');

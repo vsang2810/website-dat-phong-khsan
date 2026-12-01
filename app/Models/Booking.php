@@ -149,6 +149,8 @@ final class Booking extends Model
         $this->db->beginTransaction();
         try {
             $roomTypeId = (int)$data['room_type_id'];
+            $roomQuantity = max(1, min(5, (int)($data['room_quantity'] ?? 1)));
+            $ratePlan = ($data['rate_plan'] ?? 'flexible') === 'non_refundable' ? 'non_refundable' : 'flexible';
             $checkIn = $data['check_in'];
             $checkOut = $data['check_out'];
             $totalAdults = max(1, (int)($data['total_adults'] ?? 1));
@@ -203,8 +205,8 @@ final class Booking extends Model
                 throw new RuntimeException('Ngày nhận và ngày trả phòng không hợp lệ. Ngày nhận không được ở quá khứ và ngày trả phải sau ngày nhận.');
             }
 
-            if ($totalGuests > (int)$roomType['max_guests']) {
-                throw new RuntimeException('Số lượng khách vượt quá sức chứa của hạng phòng đã chọn.');
+            if ($totalGuests > ((int)$roomType['max_guests'] * $roomQuantity)) {
+                throw new RuntimeException('Số lượng khách vượt quá sức chứa tối đa (' . ((int)$roomType['max_guests'] * $roomQuantity) . ' khách cho ' . $roomQuantity . ' phòng).');
             }
             if ($totalChildren > 0) {
                 $ages = array_values(array_filter(array_map('trim', explode(',', $childrenAges)), static fn(string $age): bool => $age !== ''));
@@ -237,7 +239,7 @@ final class Booking extends Model
                                     AND (b.check_in < :check_out AND b.check_out > :check_in)
                               )
                             $orderBy
-                            LIMIT 1
+                            LIMIT $roomQuantity
                             FOR UPDATE";
             $findRoomStmt = $this->db->prepare($findRoomSql);
             $findParams = [
@@ -249,11 +251,17 @@ final class Booking extends Model
                 $findParams['preferred_floor'] = $preferredFloor;
             }
             $findRoomStmt->execute($findParams);
-            $assignedRoom = $findRoomStmt->fetch();
+            $assignedRooms = $findRoomStmt->fetchAll();
 
-            if (!$assignedRoom) {
-                throw new RuntimeException('Rất tiếc! Hạng phòng ' . $roomType['name'] . ' hiện đã hết phòng trống trong khoảng thời gian quý khách chọn.');
+            if (count($assignedRooms) < $roomQuantity) {
+                $availNow = count($assignedRooms);
+                throw new RuntimeException(
+                    $availNow > 0
+                        ? 'Rất tiếc! Hạng phòng ' . $roomType['name'] . ' chỉ còn ' . $availNow . ' phòng trống trong khoảng thời gian quý khách chọn (bạn đang chọn ' . $roomQuantity . ' phòng).'
+                        : 'Rất tiếc! Hạng phòng ' . $roomType['name'] . ' hiện đã hết phòng trống trong khoảng thời gian quý khách chọn.'
+                );
             }
+            $assignedRoom = $assignedRooms[0];
 
             // Calculate nights
             $inDate = $checkInDate;
@@ -263,7 +271,8 @@ final class Booking extends Model
 
             // Subtotal
             $basePrice = (float)$roomType['base_price'];
-            $roomSubtotal = $basePrice * $numberOfNights;
+            $singleRoomSubtotal = $basePrice * $numberOfNights;
+            $roomSubtotal = $singleRoomSubtotal * $roomQuantity;
 
             // Additional services
             $serviceAmount = 0.0;
@@ -334,6 +343,10 @@ final class Booking extends Model
                 }
             }
 
+            // Rate plan discount (Non-refundable 5% off room subtotal)
+            $ratePlanDiscount = $ratePlan === 'non_refundable' ? round($roomSubtotal * 0.05, 0) : 0.0;
+            $discountAmount += $ratePlanDiscount;
+
             // Total amount
             $totalAmount = max(0.0, $roomSubtotal - $discountAmount + $serviceAmount);
             $depositAmount = $paymentMethod === 'online' ? (float)round($totalAmount * 0.30, 0) : 0.0;
@@ -398,7 +411,7 @@ final class Booking extends Model
             ]);
             $bookingId = (int)$this->db->lastInsertId();
 
-            // Insert into booking_rooms
+            // Insert into booking_rooms (1 row per assigned physical room)
             $insRoom = $this->db->prepare(
                 "INSERT INTO booking_rooms (
                     booking_id, room_id, room_name_snapshot, room_number_snapshot,
@@ -408,15 +421,18 @@ final class Booking extends Model
                     :price, 1, :guests, :subtotal
                 )"
             );
-            $insRoom->execute([
-                'booking_id' => $bookingId,
-                'room_id' => $assignedRoom['id'],
-                'room_name' => $roomType['name'],
-                'room_number' => $assignedRoom['room_number'],
-                'price' => $basePrice,
-                'guests' => $totalGuests,
-                'subtotal' => $roomSubtotal,
-            ]);
+            $guestsPerRoom = (int)ceil($totalGuests / $roomQuantity);
+            foreach ($assignedRooms as $ar) {
+                $insRoom->execute([
+                    'booking_id' => $bookingId,
+                    'room_id' => (int)$ar['id'],
+                    'room_name' => $roomType['name'],
+                    'room_number' => $ar['room_number'],
+                    'price' => $basePrice,
+                    'guests' => $guestsPerRoom,
+                    'subtotal' => $singleRoomSubtotal,
+                ]);
+            }
 
             // Insert into booking_services
             if (!empty($validServices)) {
@@ -516,6 +532,9 @@ final class Booking extends Model
             $today = date('Y-m-d');
             if ($b['check_in'] <= $today) {
                 throw new RuntimeException('Không thể hủy đơn đặt phòng vào hoặc sau ngày nhận phòng theo chính sách khách sạn.');
+            }
+            if (str_contains((string)($b['special_request'] ?? ''), 'Gói không hoàn hủy')) {
+                throw new RuntimeException('Đơn đặt phòng này áp dụng Gói không hoàn hủy (-5%) nên không thể tự hủy. Vui lòng liên hệ Lễ tân 024 3333 1000 nếu cần hỗ trợ.');
             }
 
             $upd = $this->db->prepare(

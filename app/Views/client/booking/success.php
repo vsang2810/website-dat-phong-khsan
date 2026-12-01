@@ -92,8 +92,12 @@
                     <?php endif; ?>
 
                     <tr>
-                        <td colspan="3" style="text-align: right; border-top: 1px solid var(--border);">Tiền phòng tạm tính:</td>
+                        <td colspan="3" style="text-align: right; border-top: 1px solid var(--border);">Tiền phòng tạm tính (<?= count($booking['rooms'] ?? []) ?: 1 ?> phòng):</td>
                         <td style="text-align: right; border-top: 1px solid var(--border);"><?= number_format((float)$booking['subtotal'], 0, ',', '.') ?> ₫</td>
+                    </tr>
+                    <tr>
+                        <td colspan="3" style="text-align: right; font-size: 12px; color: var(--text-muted);">Đã bao gồm thuế VAT (8%) &amp; phí phục vụ (5%):</td>
+                        <td style="text-align: right; font-size: 12px; color: var(--text-muted);"><?= number_format(round((float)$booking['subtotal'] * (0.13 / 1.13)), 0, ',', '.') ?> ₫</td>
                     </tr>
 
                     <?php if ((float)$booking['service_amount'] > 0): ?>

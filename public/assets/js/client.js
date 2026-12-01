@@ -281,6 +281,10 @@ function initBookingCalculator() {
     const remainingEl         = document.getElementById('calcRemaining');
     const adultsInput         = document.getElementById('bookingAdults');
     const childrenInput       = document.getElementById('bookingChildren');
+    const roomQtyInput        = document.getElementById('bookingRoomQty');
+    const ratePlanInput       = document.getElementById('bookingRatePlan');
+    const roomQtyEl           = document.getElementById('calcRoomQty');
+    const includedTaxEl       = document.getElementById('calcIncludedTax');
     const guestsInput         = document.getElementById('bookingGuests');
     const childrenAges        = document.getElementById('childrenAges');
 
@@ -339,6 +343,19 @@ function initBookingCalculator() {
             }
 
             if (avail > 0) {
+                if (roomQtyInput) {
+                    const prevQty = parseInt(roomQtyInput.value || '1', 10) || 1;
+                    const maxRooms = Math.max(1, Math.min(5, avail));
+                    roomQtyInput.innerHTML = '';
+                    for (let q = 1; q <= maxRooms; q += 1) {
+                        const opt = document.createElement('option');
+                        opt.value = String(q);
+                        opt.textContent = `${q} phòng`;
+                        if (q === Math.min(prevQty, maxRooms)) opt.selected = true;
+                        roomQtyInput.appendChild(opt);
+                    }
+                    syncGuestCapacityOptions();
+                }
                 availabilityBox.style.background = 'var(--success-bg)';
                 availabilityBox.style.borderColor = '#bbf7d0';
                 availabilityBox.style.color = 'var(--success)';
@@ -386,9 +403,17 @@ function initBookingCalculator() {
         }
 
         if (nightsEl) nightsEl.textContent = nights;
+        const roomQty = roomQtyInput ? (parseInt(roomQtyInput.value || '1', 10) || 1) : 1;
+        if (roomQtyEl) roomQtyEl.textContent = roomQty;
 
-        const roomSub = basePrice * nights;
+        const roomSub = basePrice * nights * roomQty;
         if (roomSubtotalEl) roomSubtotalEl.textContent = formatCurrency(roomSub);
+        if (includedTaxEl) includedTaxEl.textContent = formatCurrency(Math.round(roomSub * (0.13 / 1.13)));
+
+        const isNonRefundable = ratePlanInput && ratePlanInput.value === 'non_refundable';
+        const ratePlanDiscount = isNonRefundable ? Math.round(roomSub * 0.05) : 0;
+        const totalDiscount = appliedDiscount + ratePlanDiscount;
+        if (discountEl) discountEl.textContent = totalDiscount > 0 ? ('-' + formatCurrency(totalDiscount)) : formatCurrency(0);
 
         // Services
         let servicesTotal = 0;
@@ -402,7 +427,7 @@ function initBookingCalculator() {
 
         if (serviceSubtotalEl) serviceSubtotalEl.textContent = formatCurrency(servicesTotal);
 
-        const grand = Math.max(0, roomSub - appliedDiscount + servicesTotal);
+        const grand = Math.max(0, roomSub - totalDiscount + servicesTotal);
         if (grandTotalEl) grandTotalEl.textContent = formatCurrency(grand);
         const selectedMethod = document.querySelector('input[name="payment_method"]:checked')?.value || 'online';
         const deposit = selectedMethod === 'online' ? Math.round(grand * 0.30) : 0;
@@ -460,6 +485,39 @@ function initBookingCalculator() {
         recalculate();
     }
 
+    function syncGuestCapacityOptions() {
+        if (!roomQtyInput || !adultsInput || !childrenInput) return;
+        const maxPerRoom = parseInt(roomQtyInput.dataset.maxGuestsPerRoom || '2', 10) || 2;
+        const roomQty = parseInt(roomQtyInput.value || '1', 10) || 1;
+        const maxTotal = maxPerRoom * roomQty;
+
+        const curAdults = parseInt(adultsInput.value || '1', 10) || 1;
+        adultsInput.innerHTML = '';
+        for (let i = 1; i <= maxTotal; i += 1) {
+            const opt = document.createElement('option');
+            opt.value = String(i);
+            opt.textContent = `${i} người lớn`;
+            if (i === Math.min(curAdults, maxTotal)) opt.selected = true;
+            adultsInput.appendChild(opt);
+        }
+
+        const curChildren = parseInt(childrenInput.value || '0', 10) || 0;
+        childrenInput.innerHTML = '';
+        for (let i = 0; i <= Math.max(0, maxTotal - 1); i += 1) {
+            const opt = document.createElement('option');
+            opt.value = String(i);
+            opt.textContent = `${i} trẻ em`;
+            if (i === Math.min(curChildren, Math.max(0, maxTotal - 1))) opt.selected = true;
+            childrenInput.appendChild(opt);
+        }
+    }
+
+    roomQtyInput?.addEventListener('change', () => {
+        syncGuestCapacityOptions();
+        renderChildrenAges();
+        recalculate();
+    });
+    ratePlanInput?.addEventListener('change', recalculate);
     adultsInput?.addEventListener('change', recalculate);
     childrenInput?.addEventListener('change', renderChildrenAges);
     renderChildrenAges();

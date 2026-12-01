@@ -177,6 +177,20 @@ final class RoomType extends Model
             $params['floor'] = (int)$filters['floor'];
         }
 
+        if (!empty($filters['amenity_id']) && ctype_digit((string)$filters['amenity_id'])) {
+            $where[] = "EXISTS (SELECT 1 FROM room_type_amenities rta WHERE rta.room_type_id = rt.id AND rta.amenity_id = :amenity_id)";
+            $params['amenity_id'] = (int)$filters['amenity_id'];
+        }
+
+        $sortMap = [
+            'price_asc' => 'rt.base_price ASC, rt.id ASC',
+            'price_desc' => 'rt.base_price DESC, rt.id ASC',
+            'rating_desc' => 'COALESCE(avg_rating, 0) DESC, review_count DESC, rt.base_price ASC',
+            'area_desc' => 'rt.area DESC, rt.base_price ASC',
+        ];
+        $sortKey = (string)($filters['sort'] ?? 'price_asc');
+        $orderSql = $sortMap[$sortKey] ?? $sortMap['price_asc'];
+
         $sql = "SELECT rt.*, h.name AS hotel_name, h.address AS hotel_address,
                        (SELECT COUNT(*) FROM rooms r WHERE r.room_type_id = rt.id AND r.status = 'available') AS total_rooms,
                        (SELECT COUNT(*) FROM rooms r WHERE r.room_type_id = rt.id) AS total_physical_rooms,
@@ -186,7 +200,7 @@ final class RoomType extends Model
                 FROM room_types rt
                 INNER JOIN hotels h ON h.id = rt.hotel_id
                 WHERE " . implode(' AND ', $where) . "
-                ORDER BY rt.base_price ASC";
+                ORDER BY {$orderSql}";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
@@ -208,6 +222,11 @@ final class RoomType extends Model
             $item['next_available'] = ($item['available_count'] === 0 && !empty($item['allow_prebooking']))
                 ? $this->findNextAvailableDates((int)$item['id'], $hasDateFilter ? $checkIn : $defaultCheckIn)
                 : null;
+        }
+        unset($item);
+
+        if (!empty($filters['only_available'])) {
+            $results = array_values(array_filter($results, static fn(array $r): bool => (int)($r['available_count'] ?? 0) > 0));
         }
 
         return $results;
