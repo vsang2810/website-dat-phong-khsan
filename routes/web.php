@@ -27,6 +27,7 @@ $router->get('/booking/success', [ClientBookingController::class, 'success']);
 $router->get('/booking/lookup', [ClientBookingController::class, 'lookup']);
 $router->post('/booking/lookup', [ClientBookingController::class, 'lookup']);
 $router->post('/booking/cancel', [ClientBookingController::class, 'cancel']);
+$router->post('/booking/extend', [ClientBookingController::class, 'extend']);
 $router->post('/api/check-promotion', [ClientBookingController::class, 'checkPromotion']);
 $router->get('/api/payment-status', [ClientBookingController::class, 'paymentStatus']);
 $router->post('/api/sepay/webhook', [ClientBookingController::class, 'sepayWebhook']);

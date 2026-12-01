@@ -70,6 +70,7 @@
                     <div class="receipt-item">
                         <label>Khách sạn:</label>
                         <strong><?= htmlspecialchars($booking['hotel_name']) ?></strong>
+                        <div style="font-size: 12px; color: var(--text-muted);"><?= htmlspecialchars($booking['hotel_address'] ?? '54 Liễu Giai, Ba Đình, Hà Nội') ?></div>
                     </div>
                     <div class="receipt-item">
                         <label>Ngày nhận phòng:</label>
@@ -103,9 +104,9 @@
                                 <tr>
                                     <td>
                                         <strong><?= htmlspecialchars($r['room_name_snapshot'] ?: $r['room_type_name']) ?></strong>
-                                        <?php if (!empty($r['room_number_snapshot'])): ?>
-                                            <span style="color: var(--primary); font-size: 12px; margin-left: 8px;">(Phòng: <?= htmlspecialchars($r['room_number_snapshot']) ?>)</span>
-                                        <?php endif; ?>
+                                        <span style="color: var(--primary); font-size: 12px; margin-left: 8px;">
+                                            (<?= !empty($r['floor_number']) ? ('Tầng ' . (int)$r['floor_number'] . ' · ') : '' ?>Phòng <?= htmlspecialchars((string)($r['room_number_snapshot'] ?: $r['room_number'] ?: 'Đang xếp')) ?>)
+                                        </span>
                                     </td>
                                     <td style="text-align: right;"><?= number_format((float)$r['subtotal'], 0, ',', '.') ?> ₫</td>
                                 </tr>
@@ -122,6 +123,33 @@
                         <?php endif; ?>
                     </tbody>
                 </table>
+
+                <!-- CHECK-IN / CHECK-OUT GUIDE & EXTEND STAY -->
+                <div style="background: #fffdf9; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px 16px; margin-bottom: 18px; font-size: 13px; line-height: 1.6;">
+                    <strong style="display: block; margin-bottom: 6px;">Hướng dẫn nhận &amp; trả phòng:</strong>
+                    <div>• <strong>Nhận phòng (Check-in):</strong> Từ 14:00 ngày <?= date('d/m/Y', strtotime($booking['check_in'])) ?> tại Quầy Lễ tân tầng 1 (mang CCCD/Hộ chiếu + Mã đơn).<?php if (!empty($booking['actual_check_in'])): ?> <span style="color: var(--success); font-weight: 600;">[Đã nhận: <?= date('H:i d/m/Y', strtotime($booking['actual_check_in'])) ?>]</span><?php endif; ?></div>
+                    <div>• <strong>Trả phòng (Check-out):</strong> Trước 12:00 trưa ngày <?= date('d/m/Y', strtotime($booking['check_out'])) ?> — trả thẻ từ tại Quầy Lễ tân và thanh toán phần còn lại/phát sinh (nếu có).<?php if (!empty($booking['actual_check_out'])): ?> <span style="color: var(--success); font-weight: 600;">[Đã trả: <?= date('H:i d/m/Y', strtotime($booking['actual_check_out'])) ?>]</span><?php endif; ?></div>
+                </div>
+
+                <?php if (in_array($booking['booking_status'], ['pending_payment', 'pending_hotel_payment', 'confirmed', 'checked_in'], true)): ?>
+                    <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px 16px; margin-bottom: 20px;">
+                        <strong style="display: block; font-size: 14px; margin-bottom: 4px;">Muốn ở thêm đêm hoặc trả phòng muộn?</strong>
+                        <p style="font-size: 12px; color: var(--text-muted); margin: 0 0 10px;">Chọn số đêm muốn ở thêm bên dưới (hoặc gọi Lễ tân <a href="tel:02433331000" style="color: var(--primary); font-weight: 600;">024 3333 1000</a> nếu muốn trả phòng muộn sau 12:00).</p>
+                        <form action="<?= BASE_URL ?>/booking/extend" method="post" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+                            <input type="hidden" name="_csrf" value="<?= htmlspecialchars(Csrf::token()) ?>">
+                            <input type="hidden" name="booking_id" value="<?= (int)$booking['id'] ?>">
+                            <input type="hidden" name="code" value="<?= htmlspecialchars($booking['booking_code']) ?>">
+                            <input type="hidden" name="contact" value="<?= htmlspecialchars($contact) ?>">
+                            <input type="hidden" name="source" value="lookup">
+                            <select name="extra_nights" class="form-select" style="width: auto; min-width: 170px;">
+                                <option value="1">+1 đêm (Trả <?= date('d/m/Y', strtotime($booking['check_out'] . ' +1 day')) ?>)</option>
+                                <option value="2">+2 đêm (Trả <?= date('d/m/Y', strtotime($booking['check_out'] . ' +2 days')) ?>)</option>
+                                <option value="3">+3 đêm (Trả <?= date('d/m/Y', strtotime($booking['check_out'] . ' +3 days')) ?>)</option>
+                            </select>
+                            <button type="submit" class="btn btn-primary btn-sm" onclick="return confirm('Xác nhận gia hạn thêm ngày lưu trú cho đơn này?');">Gia hạn ở thêm</button>
+                        </form>
+                    </div>
+                <?php endif; ?>
 
                 <!-- CANCELLATION OPTION -->
                 <?php

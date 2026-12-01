@@ -50,6 +50,7 @@ final class Booking extends Model
     {
         $st = $this->db->prepare(
             "SELECT b.*,h.name hotel_name,h.address hotel_address,h.phone hotel_phone,h.email hotel_email,
+                    h.check_in_time, h.check_out_time,
                     EXISTS(SELECT 1 FROM payments p WHERE p.booking_id=b.id AND p.payment_status='success') has_success_payment,
                     u.full_name confirmer_name, prm.name promotion_name, prm.code promotion_code
              FROM bookings b
@@ -63,7 +64,7 @@ final class Booking extends Model
         if (!$b) return null;
 
         $st = $this->db->prepare(
-            'SELECT br.*,r.room_number,rt.name room_type_name,rt.thumbnail room_thumbnail,rt.bed_type,rt.area
+            'SELECT br.*,r.room_number,r.floor_number,rt.name room_type_name,rt.thumbnail room_thumbnail,rt.bed_type,rt.area
              FROM booking_rooms br
              LEFT JOIN rooms r ON r.id=br.room_id
              LEFT JOIN room_types rt ON rt.id=r.room_type_id
@@ -126,6 +127,10 @@ final class Booking extends Model
                        b.total_guests, b.total_amount, b.payment_method, b.booking_status,
                        b.payment_status, b.created_at, h.name AS hotel_name,
                        (SELECT br.room_name_snapshot FROM booking_rooms br WHERE br.booking_id = b.id LIMIT 1) AS room_name,
+                       (SELECT br.room_number_snapshot FROM booking_rooms br WHERE br.booking_id = b.id LIMIT 1) AS room_number,
+                       (SELECT r.floor_number FROM booking_rooms br
+                        INNER JOIN rooms r ON r.id = br.room_id
+                        WHERE br.booking_id = b.id LIMIT 1) AS floor_number,
                        (SELECT rt.thumbnail FROM booking_rooms br
                         INNER JOIN rooms r ON r.id = br.room_id
                         INNER JOIN room_types rt ON rt.id = r.room_type_id
@@ -770,6 +775,148 @@ final class Booking extends Model
 
             $this->db->commit();
             return true;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function extendStay(int $bookingId, int $extraNights, ?int $userId = null): array
+    {
+        if ($extraNights < 1 || $extraNights > 30) {
+            throw new RuntimeException('Số đêm gia hạn phải từ 1 đến 30 đêm.');
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $st = $this->db->prepare('SELECT * FROM bookings WHERE id = :id FOR UPDATE');
+            $st->execute(['id' => $bookingId]);
+            $b = $st->fetch();
+            if (!$b) {
+                throw new RuntimeException('Không tìm thấy đơn đặt phòng.');
+            }
+            if ($userId !== null && (int)$b['user_id'] !== $userId) {
+                throw new RuntimeException('Bạn không có quyền thao tác trên đơn đặt phòng này.');
+            }
+
+            if (!in_array($b['booking_status'], ['pending_payment', 'pending_hotel_payment', 'confirmed', 'checked_in'], true)) {
+                throw new RuntimeException('Chỉ có thể gia hạn lưu trú cho đơn chưa hoàn tất hoặc chưa hủy.');
+            }
+
+            $oldCheckOut = (string)$b['check_out'];
+            $newCheckOut = date('Y-m-d', strtotime($oldCheckOut . " +{$extraNights} days"));
+
+            $roomsStmt = $this->db->prepare(
+                "SELECT br.*, r.room_number, r.floor_number, r.status AS room_status
+                 FROM booking_rooms br
+                 INNER JOIN rooms r ON r.id = br.room_id
+                 WHERE br.booking_id = :id
+                 FOR UPDATE"
+            );
+            $roomsStmt->execute(['id' => $bookingId]);
+            $rooms = $roomsStmt->fetchAll();
+            if (empty($rooms)) {
+                throw new RuntimeException('Đơn đặt phòng chưa được gán phòng cụ thể.');
+            }
+
+            $blockStatuses = self::BOOKING_BLOCK_STATUSES;
+            $conflictStmt = $this->db->prepare(
+                "SELECT b.check_in, b.check_out
+                 FROM booking_rooms br
+                 INNER JOIN bookings b ON b.id = br.booking_id
+                 WHERE br.room_id = :room_id
+                   AND br.booking_id <> :booking_id
+                   AND b.booking_status IN $blockStatuses
+                   AND (b.check_in < :new_check_out AND b.check_out > :old_check_out)
+                 LIMIT 1"
+            );
+
+            $addedAmount = 0.0;
+            foreach ($rooms as $r) {
+                if (($r['room_status'] ?? 'available') !== 'available') {
+                    throw new RuntimeException(
+                        'Phòng ' . ($r['room_number'] ?? '') . ' hiện đang bảo trì/tạm khóa. Vui lòng liên hệ Lễ tân 024 3333 1000 để được hỗ trợ chuyển phòng.'
+                    );
+                }
+                $conflictStmt->execute([
+                    'room_id' => (int)$r['room_id'],
+                    'booking_id' => $bookingId,
+                    'old_check_out' => $oldCheckOut,
+                    'new_check_out' => $newCheckOut,
+                ]);
+                if ($conflictStmt->fetch()) {
+                    throw new RuntimeException(
+                        'Phòng ' . ($r['room_number'] ?? '') . ' đã có khách đặt trong khoảng thời gian gia hạn ('
+                        . date('d/m/Y', strtotime($oldCheckOut)) . ' – ' . date('d/m/Y', strtotime($newCheckOut))
+                        . '). Quý khách có thể đặt đơn mới cho hạng phòng còn trống hoặc liên hệ Lễ tân 024 3333 1000 để được sắp xếp đổi phòng.'
+                    );
+                }
+
+                $qty = max(1, (int)($r['quantity'] ?? 1));
+                $roomAdded = (float)$r['price_per_night'] * $qty * $extraNights;
+                $addedAmount += $roomAdded;
+
+                $updRoom = $this->db->prepare('UPDATE booking_rooms SET subtotal = subtotal + :added WHERE id = :id');
+                $updRoom->execute(['added' => $roomAdded, 'id' => (int)$r['id']]);
+            }
+
+            $oldTotal = (float)$b['total_amount'];
+            $newTotal = $oldTotal + $addedAmount;
+            $newNights = (int)$b['number_of_nights'] + $extraNights;
+            $newSubtotal = (float)$b['subtotal'] + $addedAmount;
+
+            $paymentStatus = (string)$b['payment_status'];
+            $depositAmount = (float)($b['deposit_amount'] ?? 0);
+            $remainingAmount = (float)($b['remaining_amount'] ?? 0);
+
+            if ($paymentStatus === 'paid') {
+                $depositAmount = $oldTotal;
+                $remainingAmount = $addedAmount;
+                $paymentStatus = 'partially_paid';
+            } elseif ($paymentStatus === 'partially_paid') {
+                $remainingAmount = max(0.0, $remainingAmount + $addedAmount);
+            } else {
+                $remainingAmount = $newTotal;
+            }
+
+            $extendNote = '[Gia hạn lưu trú: +' . $extraNights . ' đêm đến ' . date('d/m/Y', strtotime($newCheckOut)) . ' (+' . number_format($addedAmount, 0, ',', '.') . ' ₫)]';
+            $existingReq = trim((string)($b['special_request'] ?? ''));
+            $newSpecialReq = $existingReq !== '' ? ($existingReq . "\n" . $extendNote) : $extendNote;
+
+            $updBooking = $this->db->prepare(
+                "UPDATE bookings
+                 SET check_out = :check_out,
+                     number_of_nights = :nights,
+                     subtotal = :subtotal,
+                     total_amount = :total_amount,
+                     deposit_amount = :deposit_amount,
+                     remaining_amount = :remaining_amount,
+                     payment_status = :payment_status,
+                     special_request = :special_request
+                 WHERE id = :id"
+            );
+            $updBooking->execute([
+                'check_out' => $newCheckOut,
+                'nights' => $newNights,
+                'subtotal' => $newSubtotal,
+                'total_amount' => $newTotal,
+                'deposit_amount' => $depositAmount,
+                'remaining_amount' => $remainingAmount,
+                'payment_status' => $paymentStatus,
+                'special_request' => $newSpecialReq,
+                'id' => $bookingId,
+            ]);
+
+            $this->db->commit();
+            return [
+                'extra_nights' => $extraNights,
+                'new_check_out' => $newCheckOut,
+                'added_amount' => $addedAmount,
+                'new_total' => $newTotal,
+                'remaining_amount' => $remainingAmount,
+            ];
         } catch (Throwable $e) {
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();

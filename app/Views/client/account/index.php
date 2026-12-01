@@ -101,6 +101,11 @@
                                             </td>
                                             <td>
                                                 <strong><?= htmlspecialchars($b['room_name'] ?? 'Phòng khách sạn') ?></strong>
+                                                <?php if (!empty($b['room_number']) || !empty($b['floor_number'])): ?>
+                                                    <small style="display: block; color: var(--primary); font-size: 11px; font-weight: 600;">
+                                                        <?= !empty($b['floor_number']) ? ('Tầng ' . (int)$b['floor_number']) : '' ?><?= (!empty($b['floor_number']) && !empty($b['room_number'])) ? ' · ' : '' ?><?= !empty($b['room_number']) ? ('Phòng ' . htmlspecialchars($b['room_number'])) : '' ?>
+                                                    </small>
+                                                <?php endif; ?>
                                                 <small style="display: block; color: var(--text-muted); font-size: 11px;"><?= htmlspecialchars($b['hotel_name'] ?? 'LOTTE HOTEL') ?></small>
                                             </td>
                                             <td class="tabular-nums">

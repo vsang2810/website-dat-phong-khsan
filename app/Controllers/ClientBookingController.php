@@ -594,6 +594,66 @@ final class ClientBookingController extends Controller
         $this->redirect($redirectUrl);
     }
 
+    public function extend(): void
+    {
+        if (!Csrf::verify($_POST['_csrf'] ?? null)) {
+            $_SESSION['flash_error'] = 'Phiên làm việc không hợp lệ. Vui lòng thử lại.';
+            $this->redirect('/booking/lookup');
+        }
+
+        $bookingId = (int)($_POST['booking_id'] ?? 0);
+        $extraNights = (int)($_POST['extra_nights'] ?? 1);
+        $code = trim((string)($_POST['code'] ?? ''));
+        $contact = trim((string)($_POST['contact'] ?? ''));
+        $source = trim((string)($_POST['source'] ?? 'success'));
+
+        $booking = null;
+        $userId = null;
+
+        if ($code !== '' && $contact !== '') {
+            $booking = $this->bookingModel->findByCodeAndContact($code, $contact);
+        } elseif ($code !== '') {
+            $booking = $this->bookingModel->findByCode($code);
+        } elseif ($bookingId > 0) {
+            $booking = $this->bookingModel->find($bookingId);
+        }
+
+        if (!$booking || (int)$booking['id'] !== $bookingId) {
+            $_SESSION['flash_error'] = 'Không tìm thấy đơn đặt phòng hợp lệ.';
+            $this->redirect('/booking/lookup');
+        }
+
+        if (Auth::check()) {
+            $userId = (int)Auth::id();
+            if ((int)$booking['user_id'] !== $userId && !Auth::isAdmin()) {
+                $_SESSION['flash_error'] = 'Bạn không có quyền gia hạn đơn đặt phòng này.';
+                $this->redirect('/account');
+            }
+            if (Auth::isAdmin()) {
+                $userId = null;
+            }
+        } else {
+            if ($code === '' || $contact === '') {
+                $_SESSION['flash_error'] = 'Vui lòng xác thực bằng mã đơn và Email/SĐT.';
+                $this->redirect('/booking/lookup');
+            }
+        }
+
+        try {
+            $res = $this->bookingModel->extendStay($bookingId, $extraNights, $userId);
+            $_SESSION['flash_success'] = 'Gia hạn lưu trú thành công thêm ' . $res['extra_nights']
+                . ' đêm (trả phòng mới: ' . date('d/m/Y', strtotime($res['new_check_out']))
+                . ' trước 12:00). Phụ thu thêm: +' . number_format($res['added_amount'], 0, ',', '.') . ' ₫.';
+        } catch (Throwable $e) {
+            $_SESSION['flash_error'] = $e->getMessage();
+        }
+
+        if ($source === 'lookup') {
+            $this->redirect('/booking/lookup?code=' . urlencode($booking['booking_code']) . '&contact=' . urlencode($contact !== '' ? $contact : (string)$booking['guest_email']));
+        }
+        $this->redirect('/booking/success?code=' . urlencode($booking['booking_code']));
+    }
+
     public function checkPromotion(): void
     {
         if (!Csrf::verify($_POST['_csrf'] ?? null)) {
