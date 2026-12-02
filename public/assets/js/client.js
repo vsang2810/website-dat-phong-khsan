@@ -412,7 +412,9 @@ function initBookingCalculator() {
 
         const isNonRefundable = ratePlanInput && ratePlanInput.value === 'non_refundable';
         const ratePlanDiscount = isNonRefundable ? Math.round(roomSub * 0.05) : 0;
-        const totalDiscount = appliedDiscount + ratePlanDiscount;
+        const loyaltyRate = parseFloat(basePriceEl ? (basePriceEl.dataset.loyaltyRate || '0') : '0') || 0;
+        const loyaltyDiscount = loyaltyRate > 0 ? Math.round(roomSub * (loyaltyRate / 100)) : 0;
+        const totalDiscount = Math.min(roomSub, appliedDiscount + ratePlanDiscount + loyaltyDiscount);
         if (discountEl) discountEl.textContent = totalDiscount > 0 ? ('-' + formatCurrency(totalDiscount)) : formatCurrency(0);
 
         // Services
@@ -430,7 +432,13 @@ function initBookingCalculator() {
         const grand = Math.max(0, roomSub - totalDiscount + servicesTotal);
         if (grandTotalEl) grandTotalEl.textContent = formatCurrency(grand);
         const selectedMethod = document.querySelector('input[name="payment_method"]:checked')?.value || 'online';
-        const deposit = selectedMethod === 'online' ? Math.round(grand * 0.30) : 0;
+        const onlinePayMode = document.querySelector('input[name="online_pay_mode"]:checked')?.value || 'deposit';
+        const isFullOnline = selectedMethod === 'online' && onlinePayMode === 'full';
+        const deposit = selectedMethod === 'online' ? (isFullOnline ? grand : Math.round(grand * 0.30)) : 0;
+        const depositLabel = document.getElementById('calcDepositLabel');
+        const sepayModePct = document.getElementById('sepayModePct');
+        if (depositLabel) depositLabel.textContent = isFullOnline ? 'Thanh toán online (100%):' : 'Tiền cọc online (30%):';
+        if (sepayModePct) sepayModePct.textContent = isFullOnline ? '100%' : '30%';
         if (depositEl) depositEl.textContent = formatCurrency(deposit);
         if (remainingEl) remainingEl.textContent = formatCurrency(grand - deposit);
         if (guestsInput) guestsInput.value = (parseInt(adultsInput?.value || '1', 10) || 1) + (parseInt(childrenInput?.value || '0', 10) || 0);
@@ -470,6 +478,10 @@ function initBookingCalculator() {
             if (card) card.classList.add('active');
             recalculate();
         });
+    });
+
+    document.querySelectorAll('input[name="online_pay_mode"]').forEach(radio => {
+        radio.addEventListener('change', recalculate);
     });
 
     function renderChildrenAges() {

@@ -123,12 +123,14 @@ final class ClientAuthController extends Controller
         $customer = $this->customerModel->find((int)$user['id']);
         $bookings = $this->bookingModel->getByUser((int)$user['id']);
         $wishlist = $this->wishlistModel->getByUser((int)$user['id']);
+        $loyaltyTier = $this->customerModel->getLoyaltyTier((int)$user['id']);
 
         $this->view('client/account/index', [
             'title' => 'Tài khoản của tôi - ' . $user['full_name'],
             'customer' => $customer,
             'bookings' => $bookings,
             'wishlist' => $wishlist,
+            'loyaltyTier' => $loyaltyTier,
             'activeTab' => $_GET['tab'] ?? 'bookings',
             'activeNav' => 'account',
         ], 'client');

@@ -151,6 +151,7 @@ final class Booking extends Model
             $roomTypeId = (int)$data['room_type_id'];
             $roomQuantity = max(1, min(5, (int)($data['room_quantity'] ?? 1)));
             $ratePlan = ($data['rate_plan'] ?? 'flexible') === 'non_refundable' ? 'non_refundable' : 'flexible';
+            $onlinePayMode = ($data['online_pay_mode'] ?? 'deposit') === 'full' ? 'full' : 'deposit';
             $checkIn = $data['check_in'];
             $checkOut = $data['check_out'];
             $totalAdults = max(1, (int)($data['total_adults'] ?? 1));
@@ -345,11 +346,23 @@ final class Booking extends Model
 
             // Rate plan discount (Non-refundable 5% off room subtotal)
             $ratePlanDiscount = $ratePlan === 'non_refundable' ? round($roomSubtotal * 0.05, 0) : 0.0;
-            $discountAmount += $ratePlanDiscount;
+
+            // Loyalty tier discount (for logged-in customer with completed stays)
+            $loyaltyDiscount = 0.0;
+            if ($userId !== null && $userId > 0) {
+                $loyalty = (new Customer())->getLoyaltyTier($userId);
+                if (($loyalty['discount_rate'] ?? 0) > 0) {
+                    $loyaltyDiscount = round($roomSubtotal * ((float)$loyalty['discount_rate'] / 100), 0);
+                }
+            }
+
+            $discountAmount = min($roomSubtotal, $discountAmount + $ratePlanDiscount + $loyaltyDiscount);
 
             // Total amount
             $totalAmount = max(0.0, $roomSubtotal - $discountAmount + $serviceAmount);
-            $depositAmount = $paymentMethod === 'online' ? (float)round($totalAmount * 0.30, 0) : 0.0;
+            $depositAmount = $paymentMethod === 'online'
+                ? ($onlinePayMode === 'full' ? $totalAmount : (float)round($totalAmount * 0.30, 0))
+                : 0.0;
             $remainingAmount = $totalAmount;
 
             // Generate unique booking code
@@ -467,12 +480,14 @@ final class Booking extends Model
                     'booking_id' => $bookingId,
                     'txn_code' => $txnCode,
                     'method' => 'online',
-                    'payment_type' => 'deposit',
+                    'payment_type' => $onlinePayMode === 'full' ? 'full' : 'deposit',
                     'amount' => $depositAmount,
                     'status' => 'pending',
                     'gateway' => 'SePay · TPBank',
                     'paid_at' => null,
-                    'note' => 'Chờ thanh toán tiền cọc 30% qua mã QR SePay (' . $bookingCode . ').',
+                    'note' => $onlinePayMode === 'full'
+                        ? ('Chờ thanh toán đủ 100% qua mã QR SePay (' . $bookingCode . ').')
+                        : ('Chờ thanh toán tiền cọc 30% qua mã QR SePay (' . $bookingCode . ').'),
                 ]);
             } else {
                 $insPayment->execute([

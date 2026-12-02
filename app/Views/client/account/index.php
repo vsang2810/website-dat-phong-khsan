@@ -19,8 +19,18 @@
                         <?= htmlspecialchars($customer['email'] ?? '') ?>
                     </span>
                     <span class="status-badge status-confirmed" style="margin-top: 8px; font-size: 10px;">
-                        Khách hàng thành viên
+                        <?= htmlspecialchars($loyaltyTier['label'] ?? 'Khách hàng thành viên') ?>
                     </span>
+                    <?php if (!empty($loyaltyTier)): ?>
+                        <div style="font-size: 11px; color: var(--text-muted); margin-top: 6px; line-height: 1.4;">
+                            Đã hoàn tất: <strong><?= (int)$loyaltyTier['completed_count'] ?></strong> kỳ nghỉ
+                            <?php if ((int)$loyaltyTier['discount_rate'] > 0): ?>
+                                · Ưu đãi <strong>-<?= (int)$loyaltyTier['discount_rate'] ?>%</strong> tiền phòng
+                            <?php elseif (!empty($loyaltyTier['next_target'])): ?>
+                                · Còn <?= max(1, (int)$loyaltyTier['next_target'] - (int)$loyaltyTier['completed_count']) ?> đơn lên Hạng Bạc (-3%)
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
                 </div>
 
                 <div style="display: flex; flex-direction: column; gap: 4px;">

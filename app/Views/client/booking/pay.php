@@ -1,15 +1,16 @@
+<?php $isFullOnline = ((float)($booking['deposit_amount'] ?? 0) + 1 >= (float)($booking['total_amount'] ?? 0)); ?>
 <div class="container confirmation-wrap" style="max-width: 880px;">
     <div class="breadcrumb">
         <a href="<?= BASE_URL ?>/">Trang chủ</a> <span>/</span>
         <a href="<?= BASE_URL ?>/booking/lookup?code=<?= urlencode($booking['booking_code']) ?>">Tra cứu đơn</a> <span>/</span>
-        <strong>Thanh toán cọc SePay</strong>
+        <strong><?= $isFullOnline ? 'Thanh toán SePay 100%' : 'Thanh toán cọc SePay' ?></strong>
     </div>
 
     <div class="receipt-card" style="margin-top: 16px;">
         <div class="receipt-top" style="padding: 28px 32px; text-align: left; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
             <div>
                 <div style="font-size: 13px; color: var(--gold); font-weight: 500; margin-bottom: 6px;">Thanh toán trực tuyến · SePay VietQR</div>
-                <h1 style="color: #fff; font-size: 28px; margin: 0;">Quét mã QR để đặt cọc giữ phòng</h1>
+                <h1 style="color: #fff; font-size: 28px; margin: 0;"><?= $isFullOnline ? 'Quét mã QR để thanh toán 100% đơn phòng' : 'Quét mã QR để đặt cọc giữ phòng' ?></h1>
             </div>
             <div class="receipt-code-highlight" style="margin-top: 0;">
                 <?= htmlspecialchars($booking['booking_code']) ?>
@@ -36,7 +37,7 @@
                 <div>
                     <div id="sepayStatusBox" style="background: var(--warning-bg); border: 1px solid #f0d7a8; color: var(--warning); padding: 14px 16px; border-radius: var(--radius-sm); font-size: 14px; font-weight: 500; margin-bottom: 20px; display: flex; align-items: center; gap: 10px;">
                         <svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                        <span id="sepayStatusText">Đang chờ nhận chuyển khoản cọc 30%. Trang sẽ tự động cập nhật sau khi đối soát.</span>
+                        <span id="sepayStatusText">Đang chờ nhận chuyển khoản <?= $isFullOnline ? '100%' : 'cọc 30%' ?>. Trang sẽ tự động cập nhật sau khi đối soát.</span>
                     </div>
 
                     <div class="receipt-section-title">Thông tin chuyển khoản ngân hàng</div>
@@ -65,7 +66,7 @@
 
                         <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; background: var(--bg-main); border-radius: var(--radius-sm); border: 1px solid var(--border-light);">
                             <div>
-                                <div style="font-size: 12px; color: var(--text-muted);">Số tiền cọc cần chuyển (30%)</div>
+                                <div style="font-size: 12px; color: var(--text-muted);"><?= $isFullOnline ? 'Số tiền cần chuyển (100%)' : 'Số tiền cọc cần chuyển (30%)' ?></div>
                                 <strong class="tabular-nums" style="font-size: 18px; color: var(--primary);"><?= number_format($depositAmount, 0, ',', '.') ?> ₫</strong>
                             </div>
                             <button type="button" class="btn btn-outline btn-sm js-copy-btn" data-copy="<?= $depositAmount ?>">Sao chép</button>

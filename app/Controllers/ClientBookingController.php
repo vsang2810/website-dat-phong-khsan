@@ -52,6 +52,7 @@ final class ClientBookingController extends Controller
         $promotions = $this->promotionModel->allActive();
 
         $currentUser = Auth::user();
+        $loyaltyTier = $currentUser ? (new Customer())->getLoyaltyTier((int)$currentUser['id']) : null;
         $sepay = require BASE_PATH . '/config/sepay.php';
 
         $this->view('client/booking/index', [
@@ -69,6 +70,7 @@ final class ClientBookingController extends Controller
             'services' => $services,
             'promotions' => $promotions,
             'currentUser' => $currentUser,
+            'loyaltyTier' => $loyaltyTier,
             'sepay' => $sepay,
             'activeNav' => 'rooms',
         ], 'client');
@@ -120,6 +122,7 @@ final class ClientBookingController extends Controller
                 : $scheduleNote;
         }
         $paymentMethod = trim((string)($_POST['payment_method'] ?? 'pay_at_hotel'));
+        $onlinePayMode = ($_POST['online_pay_mode'] ?? 'deposit') === 'full' ? 'full' : 'deposit';
         $promotionCode = trim((string)($_POST['promotion_code'] ?? ''));
 
         // Validate
@@ -175,6 +178,7 @@ final class ClientBookingController extends Controller
                 'guest_phone' => $guestPhone,
                 'special_request' => $specialRequest,
                 'payment_method' => $paymentMethod,
+                'online_pay_mode' => $onlinePayMode,
                 'preferred_floor' => $preferredFloor,
                 'promotion_code' => $promotionCode,
                 'services' => $services,
@@ -538,6 +542,26 @@ final class ClientBookingController extends Controller
             'booking' => $booking,
             'activeNav' => 'lookup',
         ], 'client');
+    }
+
+    public function invoice(): void
+    {
+        $code = trim((string)($_GET['code'] ?? ''));
+        if ($code === '') {
+            $this->redirect('/');
+        }
+
+        $booking = $this->bookingModel->findByCode($code);
+        if (!$booking) {
+            http_response_code(404);
+            $this->view('errors/404', ['title' => 'Không tìm thấy hóa đơn'], 'client');
+            return;
+        }
+
+        $this->view('client/booking/invoice', [
+            'title' => 'Hóa đơn điện tử - ' . $booking['booking_code'],
+            'booking' => $booking,
+        ], 'blank');
     }
 
     public function lookup(): void

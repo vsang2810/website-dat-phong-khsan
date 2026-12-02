@@ -293,10 +293,20 @@
                             >
                         </div>
                         <div style="flex: 1; min-width: 220px; font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                            <div style="font-weight: 600; color: var(--dark); margin-bottom: 4px;">Cổng thanh toán VietQR · SePay</div>
+                            <div style="font-weight: 600; color: var(--dark); margin-bottom: 6px;">Cổng thanh toán VietQR · SePay</div>
+                            <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px;">
+                                <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--dark); font-weight: 500;">
+                                    <input type="radio" name="online_pay_mode" value="deposit" checked>
+                                    <span>Cọc trước 30%</span>
+                                </label>
+                                <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--dark); font-weight: 500;">
+                                    <input type="radio" name="online_pay_mode" value="full">
+                                    <span>Thanh toán đủ 100% ngay</span>
+                                </label>
+                            </div>
                             <div>Ngân hàng: <strong style="color: var(--dark);"><?= htmlspecialchars($sepay['bank_name']) ?></strong></div>
                             <div>Số tài khoản: <strong class="tabular-nums" style="font-family: var(--font-mono); color: var(--dark);"><?= htmlspecialchars($sepay['account_number']) ?></strong> · <strong><?= htmlspecialchars($sepay['account_name']) ?></strong></div>
-                            <div>Tiền cọc tạm tính (30%): <strong id="sepayPreviewDeposit" class="tabular-nums" style="color: var(--primary);"><?= number_format($initialDeposit, 0, ',', '.') ?> ₫</strong></div>
+                            <div>Số tiền chuyển khoản (<span id="sepayModePct">30%</span>): <strong id="sepayPreviewDeposit" class="tabular-nums" style="color: var(--primary);"><?= number_format($initialDeposit, 0, ',', '.') ?> ₫</strong></div>
                             <div style="margin-top: 6px; font-size: 12px;">Nhấn <strong>Xác nhận đặt phòng</strong> để tạo mã đơn riêng và chuyển sang trang quét mã QR đối soát tự động.</div>
                         </div>
                     </div>
@@ -317,10 +327,16 @@
 
                     <div class="booking-calc-row">
                         <span>Giá phòng mỗi đêm:</span>
-                        <strong id="calcBasePrice" data-price="<?= (float)$room['base_price'] ?>">
+                        <strong id="calcBasePrice" data-price="<?= (float)$room['base_price'] ?>" data-loyalty-rate="<?= (int)($loyaltyTier['discount_rate'] ?? 0) ?>">
                             <?= number_format((float)$room['base_price'], 0, ',', '.') ?> ₫
                         </strong>
                     </div>
+                    <?php if (!empty($loyaltyTier) && (int)($loyaltyTier['discount_rate'] ?? 0) > 0): ?>
+                        <div class="booking-calc-row" style="font-size: 12px; color: var(--success);">
+                            <span><?= htmlspecialchars($loyaltyTier['label']) ?>:</span>
+                            <strong>Giảm tự động <?= (int)$loyaltyTier['discount_rate'] ?>% tiền phòng</strong>
+                        </div>
+                    <?php endif; ?>
 
                     <div class="booking-calc-row">
                         <span>Nhận phòng (Check-in):</span>
@@ -364,7 +380,7 @@
                         </span>
                     </div>
                     <div class="booking-calc-row" style="color:var(--primary);">
-                        <span>Tiền cọc online (30%):</span>
+                        <span id="calcDepositLabel">Tiền cọc online (30%):</span>
                         <strong id="calcDeposit">0 ₫</strong>
                     </div>
                     <div class="booking-calc-row">

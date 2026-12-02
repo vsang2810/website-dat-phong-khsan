@@ -290,6 +290,9 @@
                     <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>
                     <span>In vé / Lưu phiếu xác nhận</span>
                 </button>
+                <a href="<?= BASE_URL ?>/booking/invoice?code=<?= urlencode($booking['booking_code']) ?>" target="_blank" class="btn btn-outline" style="padding: 12px 24px;">
+                    <span>Xuất hóa đơn A4 / PDF</span>
+                </a>
                 <a href="<?= BASE_URL ?>/booking/lookup?code=<?= urlencode($booking['booking_code']) ?>&contact=<?= urlencode($booking['guest_email']) ?>" class="btn btn-outline" style="padding: 12px 24px;">
                     <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                     <span>Tra cứu đơn hàng này</span>

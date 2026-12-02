@@ -170,6 +170,9 @@
                             <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>
                             <span>Xem phiếu đặt phòng</span>
                         </a>
+                        <a href="<?= BASE_URL ?>/booking/invoice?code=<?= urlencode($booking['booking_code']) ?>" target="_blank" class="btn btn-outline">
+                            <span>Xuất hóa đơn A4 / PDF</span>
+                        </a>
                     </div>
 
                     <?php if ($isCancellable): ?>

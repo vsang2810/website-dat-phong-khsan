@@ -65,6 +65,41 @@ final class Customer extends Model
         return $customer;
     }
 
+    public function getLoyaltyTier(int $userId): array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT COUNT(*) FROM bookings WHERE user_id = :user_id AND booking_status = 'completed'"
+        );
+        $stmt->execute(['user_id' => $userId]);
+        $completed = (int)$stmt->fetchColumn();
+
+        if ($completed >= 5) {
+            return [
+                'tier' => 'gold',
+                'label' => 'Thành viên Vàng (Gold)',
+                'discount_rate' => 5,
+                'completed_count' => $completed,
+                'next_target' => null,
+            ];
+        }
+        if ($completed >= 2) {
+            return [
+                'tier' => 'silver',
+                'label' => 'Thành viên Bạc (Silver)',
+                'discount_rate' => 3,
+                'completed_count' => $completed,
+                'next_target' => 5,
+            ];
+        }
+        return [
+            'tier' => 'member',
+            'label' => 'Khách hàng thành viên',
+            'discount_rate' => 0,
+            'completed_count' => $completed,
+            'next_target' => 2,
+        ];
+    }
+
     public function findByEmail(string $email): ?array
     {
         $stmt = $this->db->prepare("SELECT * FROM users WHERE email = :email LIMIT 1");

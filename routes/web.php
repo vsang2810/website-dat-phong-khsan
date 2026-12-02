@@ -24,6 +24,7 @@ $router->post('/booking/checkout', [ClientBookingController::class, 'store']);
 $router->get('/booking/pay', [ClientBookingController::class, 'pay']);
 $router->post('/booking/upload-proof', [ClientBookingController::class, 'uploadProof']);
 $router->get('/booking/success', [ClientBookingController::class, 'success']);
+$router->get('/booking/invoice', [ClientBookingController::class, 'invoice']);
 $router->get('/booking/lookup', [ClientBookingController::class, 'lookup']);
 $router->post('/booking/lookup', [ClientBookingController::class, 'lookup']);
 $router->post('/booking/cancel', [ClientBookingController::class, 'cancel']);
