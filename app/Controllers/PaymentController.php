@@ -40,7 +40,7 @@ final class PaymentController extends Controller
         }
         try {
             // Reuse the booking workflow so payment record and booking state are updated atomically.
-            (new Booking())->updateWorkflow($id,'confirm_hotel_payment',(int)(Auth::user()['id']??0));
+            (new Booking())->updateWorkflow($id,'confirm_hotel_payment',(int)(Auth::adminId()??0));
             $_SESSION['flash_success']='Đã ghi nhận khách thanh toán tại quầy và xác nhận đơn.';
         } catch (Throwable $e) {
             $_SESSION['flash_error']=$e instanceof RuntimeException?$e->getMessage():'Không thể ghi nhận thanh toán.';
@@ -59,7 +59,7 @@ final class PaymentController extends Controller
             $this->redirect($paymentId > 0 ? '/admin/payments/show?id=' . $paymentId : '/admin/payments');
         }
         try {
-            (new Booking())->updateWorkflow($bookingId, 'confirm_online', (int)(Auth::user()['id'] ?? 0));
+            (new Booking())->updateWorkflow($bookingId, 'confirm_online', (int)(Auth::adminId() ?? 0));
             $_SESSION['flash_success'] = 'Đã xác nhận nhận tiền cọc SePay và chuyển đơn sang Đã xác nhận.';
         } catch (Throwable $e) {
             $_SESSION['flash_error'] = $e instanceof RuntimeException ? $e->getMessage() : 'Không thể xác nhận thanh toán online.';

@@ -112,21 +112,45 @@ final class Customer extends Model
         $email = trim($email);
         $phone = trim($phone);
 
-        $check = $this->db->prepare("SELECT id FROM users WHERE email = :email LIMIT 1");
+        $check = $this->db->prepare("SELECT id, password_hash FROM users WHERE email = :email LIMIT 1");
         $check->execute(['email' => $email]);
-        if ($check->fetchColumn()) {
-            throw new RuntimeException('Địa chỉ email này đã được đăng ký.');
+        $existing = $check->fetch();
+        if ($existing && !empty($existing['password_hash'])) {
+            throw new RuntimeException('Địa chỉ email này đã được đăng ký. Vui lòng đăng nhập hoặc dùng Quên mật khẩu.');
         }
 
         if ($phone !== '') {
-            $checkPhone = $this->db->prepare("SELECT id FROM users WHERE phone = :phone LIMIT 1");
-            $checkPhone->execute(['phone' => $phone]);
+            $checkPhoneSql = $existing
+                ? "SELECT id FROM users WHERE phone = :phone AND id <> :eid LIMIT 1"
+                : "SELECT id FROM users WHERE phone = :phone LIMIT 1";
+            $checkPhone = $this->db->prepare($checkPhoneSql);
+            $params = ['phone' => $phone];
+            if ($existing) {
+                $params['eid'] = (int)$existing['id'];
+            }
+            $checkPhone->execute($params);
             if ($checkPhone->fetchColumn()) {
                 throw new RuntimeException('Số điện thoại này đã được sử dụng.');
             }
         }
 
         $hash = password_hash($password, PASSWORD_DEFAULT);
+        $genderVal = in_array($gender, ['male', 'female', 'other'], true) ? $gender : 'other';
+
+        if ($existing) {
+            $upd = $this->db->prepare(
+                "UPDATE users SET full_name = :name, phone = :phone, password_hash = :hash, gender = :gender, status = 'active' WHERE id = :id"
+            );
+            $upd->execute([
+                'id' => (int)$existing['id'],
+                'name' => trim($fullName),
+                'phone' => $phone !== '' ? $phone : null,
+                'hash' => $hash,
+                'gender' => $genderVal,
+            ]);
+            return (int)$existing['id'];
+        }
+
         $stmt = $this->db->prepare(
             "INSERT INTO users (full_name, email, phone, password_hash, gender, role, status)
              VALUES (:name, :email, :phone, :hash, :gender, 'customer', 'active')"
@@ -136,7 +160,7 @@ final class Customer extends Model
             'email' => $email,
             'phone' => $phone !== '' ? $phone : null,
             'hash' => $hash,
-            'gender' => in_array($gender, ['male', 'female', 'other'], true) ? $gender : 'other',
+            'gender' => $genderVal,
         ]);
 
         return (int)$this->db->lastInsertId();

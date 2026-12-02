@@ -64,7 +64,7 @@ final class ContactController extends Controller
         }
 
         try {
-            $adminId = (int)Auth::id();
+            $adminId = (int)(Auth::adminId() ?? 0);
             $this->chatModel->reply($id, $adminId, $message);
             if (!empty($_POST['close_after_reply'])) {
                 $this->chatModel->updateStatus($id, 'closed');

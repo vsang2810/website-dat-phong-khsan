@@ -17,11 +17,7 @@ final class ClientAuthController extends Controller
     public function showLogin(): void
     {
         if (Auth::check()) {
-            if (Auth::isAdmin()) {
-                $this->redirect('/admin');
-            } else {
-                $this->redirect('/account');
-            }
+            $this->redirect('/account');
         }
 
         $this->view('client/auth/login', [
@@ -47,14 +43,18 @@ final class ClientAuthController extends Controller
 
         try {
             if (Auth::attempt($email, $password)) {
-                $user = Auth::user();
-                if (Auth::isAdmin()) {
+                $stmt = Database::connection()->prepare("SELECT role, full_name FROM users WHERE email = :email LIMIT 1");
+                $stmt->execute(['email' => $email]);
+                $logged = $stmt->fetch();
+
+                if ($logged && in_array($logged['role'] ?? '', ['admin', 'staff'], true)) {
                     $this->redirect('/admin');
                 }
 
+                $user = Auth::user();
                 $intended = $_SESSION['intended_url'] ?? '/account';
                 unset($_SESSION['intended_url']);
-                $_SESSION['flash_success'] = 'Chào mừng ' . htmlspecialchars($user['full_name']) . ' đã quay trở lại!';
+                $_SESSION['flash_success'] = 'Chào mừng ' . htmlspecialchars($user['full_name'] ?? '') . ' đã quay trở lại!';
                 $this->redirect($intended);
             }
         } catch (Throwable $e) {
@@ -70,7 +70,7 @@ final class ClientAuthController extends Controller
     public function showRegister(): void
     {
         if (Auth::check()) {
-            $this->redirect(Auth::isAdmin() ? '/admin' : '/account');
+            $this->redirect('/account');
         }
 
         $this->view('client/auth/register', [
@@ -156,9 +156,9 @@ final class ClientAuthController extends Controller
 
         try {
             $this->customerModel->updateCustomerProfile($userId, $fullName, $phone, $gender);
-            $_SESSION['user']['full_name'] = $fullName;
-            $_SESSION['user']['phone'] = $phone;
-            $_SESSION['user']['gender'] = $gender;
+            $_SESSION['customer_user']['full_name'] = $fullName;
+            $_SESSION['customer_user']['phone'] = $phone;
+            $_SESSION['customer_user']['gender'] = $gender;
             $_SESSION['flash_success'] = 'Cập nhật thông tin cá nhân thành công.';
         } catch (Throwable $e) {
             $_SESSION['flash_error'] = $e->getMessage();
@@ -230,14 +230,14 @@ final class ClientAuthController extends Controller
             exit('CSRF token không hợp lệ.');
         }
 
-        Auth::logout();
+        Auth::logoutCustomer();
         $this->redirect('/');
     }
 
     public function showForgotPassword(): void
     {
         if (Auth::check()) {
-            $this->redirect(Auth::isAdmin() ? '/admin' : '/account');
+            $this->redirect('/account');
         }
 
         $devResetLink = $_SESSION['dev_reset_link'] ?? null;

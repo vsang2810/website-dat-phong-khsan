@@ -5,27 +5,38 @@ final class Auth
 {
     public static function user(): ?array
     {
-        return $_SESSION['user'] ?? null;
+        return $_SESSION['customer_user'] ?? null;
+    }
+
+    public static function adminUser(): ?array
+    {
+        return $_SESSION['admin_user'] ?? null;
     }
 
     public static function check(): bool
     {
-        return isset($_SESSION['user']);
+        return isset($_SESSION['customer_user']);
     }
 
     public static function id(): ?int
     {
-        return isset($_SESSION['user']['id']) ? (int)$_SESSION['user']['id'] : null;
+        return isset($_SESSION['customer_user']['id']) ? (int)$_SESSION['customer_user']['id'] : null;
+    }
+
+    public static function adminId(): ?int
+    {
+        return isset($_SESSION['admin_user']['id']) ? (int)$_SESSION['admin_user']['id'] : null;
     }
 
     public static function role(): ?string
     {
-        return $_SESSION['user']['role'] ?? null;
+        return $_SESSION['customer_user']['role'] ?? ($_SESSION['admin_user']['role'] ?? null);
     }
 
     public static function isAdmin(): bool
     {
-        return in_array(self::role(), ['admin', 'staff'], true);
+        return isset($_SESSION['admin_user'])
+            && in_array($_SESSION['admin_user']['role'] ?? '', ['admin', 'staff'], true);
     }
 
     public static function requireAdmin(): void
@@ -39,9 +50,9 @@ final class Auth
 
     public static function requireCustomer(): void
     {
-        if (!self::check() || self::role() !== 'customer') {
+        if (!self::check()) {
             $_SESSION['intended_url'] = $_SERVER['REQUEST_URI'] ?? '/';
-            header('Location: ' . BASE_URL . (self::isAdmin() ? '/admin' : '/login'));
+            header('Location: ' . BASE_URL . '/login');
             exit;
         }
     }
@@ -75,7 +86,23 @@ final class Auth
     {
         session_regenerate_id(true);
         unset($user['password_hash']);
-        $_SESSION['user'] = $user;
+        if (in_array($user['role'] ?? '', ['admin', 'staff'], true)) {
+            $_SESSION['admin_user'] = $user;
+        } else {
+            $_SESSION['customer_user'] = $user;
+        }
+    }
+
+    public static function logoutAdmin(): void
+    {
+        unset($_SESSION['admin_user']);
+        session_regenerate_id(true);
+    }
+
+    public static function logoutCustomer(): void
+    {
+        unset($_SESSION['customer_user']);
+        session_regenerate_id(true);
     }
 
     public static function logout(): void

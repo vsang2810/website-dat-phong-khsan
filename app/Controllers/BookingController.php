@@ -67,7 +67,7 @@ final class BookingController extends Controller
 
         $id = max(0, (int)($_POST['booking_id'] ?? 0));
         try {
-            (new Booking())->updateWorkflow($id, (string)($_POST['action'] ?? ''), (int)(Auth::user()['id'] ?? 0), (string)($_POST['actual_time'] ?? ''));
+            (new Booking())->updateWorkflow($id, (string)($_POST['action'] ?? ''), (int)(Auth::adminId() ?? 0), (string)($_POST['actual_time'] ?? ''));
             $_SESSION['flash_success'] = 'Đã cập nhật trạng thái đơn đặt phòng.';
         } catch (Throwable $e) {
             $_SESSION['flash_error'] = $e instanceof RuntimeException

@@ -49,7 +49,7 @@ class AuthController extends Controller
             exit('CSRF token không hợp lệ.');
         }
 
-        Auth::logout();
+        Auth::logoutAdmin();
         $this->redirect('/admin/login');
     }
 }
