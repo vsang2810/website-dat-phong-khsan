@@ -225,7 +225,11 @@
                     </div>
                 <?php elseif (Auth::check()): ?>
                     <p style="font-size: 12px; color: var(--text-muted); margin: 12px 0 0; border-top: 1px solid var(--border-light); padding-top: 12px;">
-                        Khách hàng có đơn đặt phòng đã nhận phòng hoặc hoàn tất lưu trú tại hạng phòng này có thể gửi đánh giá trực tiếp tại đây.
+                        Khách hàng có đơn đặt phòng đã nhận phòng (Check-in) hoặc hoàn tất lưu trú tại hạng phòng này có thể gửi đánh giá trực tiếp tại đây.
+                    </p>
+                <?php else: ?>
+                    <p style="font-size: 13px; color: var(--text-muted); margin: 12px 0 0; border-top: 1px solid var(--border-light); padding-top: 12px;">
+                        Bạn đã lưu trú tại hạng phòng này? <a href="<?= BASE_URL ?>/login" style="color: var(--primary); font-weight: 600;">Đăng nhập tài khoản thành viên</a> để gửi đánh giá của bạn.
                     </p>
                 <?php endif; ?>
             </div>
