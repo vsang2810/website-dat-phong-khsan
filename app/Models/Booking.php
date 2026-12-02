@@ -605,17 +605,18 @@ final class Booking extends Model
                 }
                 $this->db->prepare("UPDATE bookings SET payment_status='paid',remaining_amount=0,booking_status='confirmed',confirmed_by=:staff,confirmed_at=NOW() WHERE id=:id")
                     ->execute(['staff' => $staff, 'id' => $id]);
-            } elseif ($action === 'check_in' && $status === 'confirmed') {
+            } elseif ($action === 'check_in' && in_array($status, ['confirmed', 'pending_hotel_payment'], true)) {
                 $checkInTimestamp = $actualTime !== '' ? strtotime($actualTime) : time();
                 if ($checkInTimestamp === false) {
                     throw new RuntimeException('Thời gian nhận phòng không hợp lệ.');
                 }
                 $checkInAt = date('Y-m-d H:i:s', $checkInTimestamp);
-                if ((float)$b['remaining_amount'] > 0) {
+                $collectAmount = (float)$b['remaining_amount'] > 0 ? (float)$b['remaining_amount'] : ($status === 'pending_hotel_payment' ? (float)$b['total_amount'] : 0.0);
+                if ($collectAmount > 0) {
                     $this->db->prepare("INSERT INTO payments(booking_id,payment_method,payment_type,amount,payment_status,paid_at,confirmed_by,note) VALUES(:id,'pay_at_hotel','balance',:amount,'success',NOW(),:staff,'Thu phần còn lại khi nhận phòng')")
-                        ->execute(['id' => $id, 'amount' => $b['remaining_amount'], 'staff' => $staff]);
+                        ->execute(['id' => $id, 'amount' => $collectAmount, 'staff' => $staff]);
                 }
-                $this->db->prepare("UPDATE bookings SET payment_status='paid',remaining_amount=0,booking_status='checked_in',actual_check_in=:actual_time,confirmed_by=:staff WHERE id=:id")
+                $this->db->prepare("UPDATE bookings SET payment_status='paid',remaining_amount=0,booking_status='checked_in',actual_check_in=:actual_time,confirmed_by=:staff,confirmed_at=COALESCE(confirmed_at,NOW()) WHERE id=:id")
                     ->execute(['actual_time' => $checkInAt, 'staff' => $staff, 'id' => $id]);
             } elseif ($action === 'complete' && $status === 'checked_in') {
                 $checkOutTimestamp = $actualTime !== '' ? strtotime($actualTime) : time();
@@ -626,7 +627,11 @@ final class Booking extends Model
                 if (!empty($b['actual_check_in']) && $checkOutAt <= $b['actual_check_in']) {
                     throw new RuntimeException('Giờ trả phòng phải sau giờ nhận phòng thực tế.');
                 }
-                $this->db->prepare("UPDATE bookings SET booking_status='completed',actual_check_out=:actual_time WHERE id=:id")
+                if ((float)($b['remaining_amount'] ?? 0) > 0) {
+                    $this->db->prepare("INSERT INTO payments(booking_id,payment_method,payment_type,amount,payment_status,paid_at,confirmed_by,note) VALUES(:id,'pay_at_hotel','balance',:amount,'success',NOW(),:staff,'Thu phần còn lại / gia hạn lưu trú khi trả phòng')")
+                        ->execute(['id' => $id, 'amount' => (float)$b['remaining_amount'], 'staff' => $staff]);
+                }
+                $this->db->prepare("UPDATE bookings SET payment_status='paid',remaining_amount=0,booking_status='completed',actual_check_out=:actual_time WHERE id=:id")
                     ->execute(['actual_time' => $checkOutAt, 'id' => $id]);
             } elseif ($action === 'cancel' && in_array($status, ['pending_payment', 'pending_hotel_payment', 'confirmed'], true)) {
                 $this->setStatus($id, 'cancelled');

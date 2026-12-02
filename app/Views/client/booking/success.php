@@ -16,6 +16,39 @@
 
         <!-- RECEIPT BODY -->
         <div class="receipt-body">
+            <?php
+                $viDays = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+                $ciTs = strtotime($booking['check_in']);
+                $coTs = strtotime($booking['check_out']);
+                $ciDayName = $viDays[(int)date('w', $ciTs)];
+                $coDayName = $viDays[(int)date('w', $coTs)];
+                $statusTextMap = [
+                    'pending_payment' => 'Chờ thanh toán cọc',
+                    'pending_hotel_payment' => 'Chờ thanh toán tại quầy',
+                    'confirmed' => 'Đã xác nhận giữ phòng',
+                    'checked_in' => 'Đang lưu trú (Đã Check-in)',
+                    'completed' => 'Đã hoàn tất (Đã Check-out)',
+                    'cancelled' => 'Đã hủy đơn',
+                ];
+            ?>
+            <!-- TRAVELOKA / BOOKING STYLE CHECK-IN / CHECK-OUT TIMELINE -->
+            <div style="display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: center; background: #faf8f5; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 16px 20px; margin-bottom: 24px;">
+                <div>
+                    <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); display: block;">Nhận phòng (Check-in)</span>
+                    <strong class="tabular-nums" style="font-size: 16px; color: var(--dark); display: block; margin-top: 2px;"><?= $ciDayName ?>, <?= date('d/m/Y', $ciTs) ?></strong>
+                    <span style="font-size: 12px; color: var(--primary); font-weight: 600;">Từ 14:00 (Tiêu chuẩn)</span>
+                </div>
+                <div style="text-align: center; padding: 6px 14px; border-radius: 999px; background: #fff; border: 1px solid var(--border); font-size: 12px; font-weight: 600; color: var(--dark);">
+                    <?= (int)$booking['number_of_nights'] ?> đêm
+                    <div style="font-size: 11px; font-weight: 500; color: var(--text-muted); margin-top: 2px;"><?= htmlspecialchars($statusTextMap[$booking['booking_status']] ?? $booking['booking_status']) ?></div>
+                </div>
+                <div style="text-align: right;">
+                    <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); display: block;">Trả phòng (Check-out)</span>
+                    <strong class="tabular-nums" style="font-size: 16px; color: var(--dark); display: block; margin-top: 2px;"><?= $coDayName ?>, <?= date('d/m/Y', $coTs) ?></strong>
+                    <span style="font-size: 12px; color: var(--primary); font-weight: 600;">Trước 12:00 trưa</span>
+                </div>
+            </div>
+
             <!-- 1. GUEST & STAY DETAILS -->
             <div class="receipt-section-title">Thông tin kỳ nghỉ &amp; Khách lưu trú</div>
             <div class="receipt-details-grid">
@@ -122,6 +155,24 @@
                             <?= number_format((float)$booking['total_amount'], 0, ',', '.') ?> ₫
                         </td>
                     </tr>
+                    <?php
+                        $paidDisplay = $booking['payment_status'] === 'paid'
+                            ? (float)$booking['total_amount']
+                            : (float)($booking['deposit_amount'] ?? 0);
+                        $remDisplay = $booking['payment_status'] === 'paid'
+                            ? 0.0
+                            : max(0.0, (float)($booking['remaining_amount'] ?? ((float)$booking['total_amount'] - $paidDisplay)));
+                    ?>
+                    <?php if ($paidDisplay > 0 || $remDisplay > 0): ?>
+                        <tr>
+                            <td colspan="3" style="text-align: right; font-size: 13px; color: var(--success);">Đã thanh toán / Đã cọc:</td>
+                            <td class="tabular-nums" style="text-align: right; font-size: 13px; font-weight: 600; color: var(--success);"><?= number_format($paidDisplay, 0, ',', '.') ?> ₫</td>
+                        </tr>
+                        <tr>
+                            <td colspan="3" style="text-align: right; font-size: 13px; color: var(--dark);">Còn lại thanh toán tại khách sạn:</td>
+                            <td class="tabular-nums" style="text-align: right; font-size: 13px; font-weight: 600; color: var(--dark);"><?= number_format($remDisplay, 0, ',', '.') ?> ₫</td>
+                        </tr>
+                    <?php endif; ?>
                 </tbody>
             </table>
 
