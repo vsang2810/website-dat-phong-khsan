@@ -432,6 +432,31 @@ function initBookingCalculator() {
         }
     }
 
+    async function refreshDynamicPricing() {
+        if (!availabilityBox || !checkInInput || !checkOutInput) return;
+        const roomTypeId = availabilityBox.dataset.roomTypeId;
+        const roomQty = roomQtyInput ? (parseInt(roomQtyInput.value || '1', 10) || 1) : 1;
+        if (!roomTypeId || !checkInInput.value || !checkOutInput.value) return;
+        try {
+            const url = `${window.BASE_URL || ''}/api/calculate-price?room_type_id=${encodeURIComponent(roomTypeId)}&check_in=${encodeURIComponent(checkInInput.value)}&check_out=${encodeURIComponent(checkOutInput.value)}&room_quantity=${roomQty}`;
+            const res = await fetch(url, { cache: 'no-store' });
+            const data = await res.json();
+            if (data.success && roomSubtotalEl) {
+                roomSubtotalEl.dataset.dynamicSubtotal = String(data.room_subtotal || 0);
+                const breakdownBox = document.getElementById('nightPricingBreakdown');
+                if (breakdownBox && Array.isArray(data.breakdown)) {
+                    breakdownBox.innerHTML = data.breakdown.map(nb => `
+                        <div style="display:flex;justify-content:space-between;gap:8px;">
+                            <span>${nb.display_date} (${nb.label})</span>
+                            <strong class="tabular-nums" style="color:var(--dark);">${formatCurrency(nb.price)}</strong>
+                        </div>
+                    `).join('');
+                }
+                recalculate();
+            }
+        } catch (err) {}
+    }
+
     let appliedDiscount = 0;
 
     function clearAppliedVoucher(message = '') {
@@ -459,7 +484,8 @@ function initBookingCalculator() {
         const roomQty = roomQtyInput ? (parseInt(roomQtyInput.value || '1', 10) || 1) : 1;
         if (roomQtyEl) roomQtyEl.textContent = roomQty;
 
-        const roomSub = basePrice * nights * roomQty;
+        const dynamicSub = parseFloat(roomSubtotalEl?.dataset.dynamicSubtotal || '');
+        const roomSub = Number.isFinite(dynamicSub) && dynamicSub > 0 ? dynamicSub : (basePrice * nights * roomQty);
         if (roomSubtotalEl) roomSubtotalEl.textContent = formatCurrency(roomSub);
         if (includedTaxEl) includedTaxEl.textContent = formatCurrency(Math.round(roomSub * (0.13 / 1.13)));
 
@@ -487,10 +513,12 @@ function initBookingCalculator() {
         const selectedMethod = document.querySelector('input[name="payment_method"]:checked')?.value || 'online';
         const onlinePayMode = document.querySelector('input[name="online_pay_mode"]:checked')?.value || 'deposit';
         const isFullOnline = selectedMethod === 'online' && onlinePayMode === 'full';
-        const deposit = selectedMethod === 'online' ? (isFullOnline ? grand : Math.round(grand * 0.30)) : 0;
+        const deposit = isFullOnline ? grand : Math.round(grand * 0.30);
         const depositLabel = document.getElementById('calcDepositLabel');
         const sepayModePct = document.getElementById('sepayModePct');
-        if (depositLabel) depositLabel.textContent = isFullOnline ? 'Thanh toán online (100%):' : 'Tiền cọc online (30%):';
+        const onlinePayModeRow = document.getElementById('onlinePayModeRow');
+        if (onlinePayModeRow) onlinePayModeRow.style.display = selectedMethod === 'online' ? 'flex' : 'none';
+        if (depositLabel) depositLabel.textContent = isFullOnline ? 'Thanh toán online (100%):' : 'Cọc 30% qua SePay (trong 24h):';
         if (sepayModePct) sepayModePct.textContent = isFullOnline ? '100%' : '30%';
         if (depositEl) depositEl.textContent = formatCurrency(deposit);
         if (remainingEl) remainingEl.textContent = formatCurrency(grand - deposit);
@@ -500,12 +528,12 @@ function initBookingCalculator() {
         const sepayQr = document.getElementById('sepayPreviewQr');
         const sepayDep = document.getElementById('sepayPreviewDeposit');
         if (sepayBox) {
-            sepayBox.style.display = selectedMethod === 'online' ? 'flex' : 'none';
+            sepayBox.style.display = 'flex';
         }
         if (sepayDep) {
             sepayDep.textContent = formatCurrency(deposit);
         }
-        if (sepayQr && selectedMethod === 'online') {
+        if (sepayQr) {
             const params = new URLSearchParams({
                 bank: sepayQr.dataset.bank || 'TPBank',
                 acc: sepayQr.dataset.acc || '38386230507',
@@ -580,7 +608,7 @@ function initBookingCalculator() {
     roomQtyInput?.addEventListener('change', () => {
         syncGuestCapacityOptions();
         renderChildrenAges();
-        recalculate();
+        refreshDynamicPricing();
     });
     ratePlanInput?.addEventListener('change', recalculate);
     adultsInput?.addEventListener('change', recalculate);
@@ -603,13 +631,13 @@ function initBookingCalculator() {
             clearAppliedVoucher('Ngày lưu trú đã thay đổi. Vui lòng áp dụng lại mã ưu đãi.');
             updateSummarySchedule();
             refreshBookingAvailability();
-            recalculate();
+            refreshDynamicPricing();
         });
         checkOutInput.addEventListener('change', () => {
             clearAppliedVoucher('Ngày lưu trú đã thay đổi. Vui lòng áp dụng lại mã ưu đãi.');
             updateSummarySchedule();
             refreshBookingAvailability();
-            recalculate();
+            refreshDynamicPricing();
         });
     }
     checkInTimeInput?.addEventListener('change', updateSummarySchedule);

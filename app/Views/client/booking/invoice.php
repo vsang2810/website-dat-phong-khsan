@@ -99,6 +99,17 @@
                     <td class="num"><?= number_format((float)$srv['subtotal'], 0, ',', '.') ?> ₫</td>
                 </tr>
             <?php endforeach; ?>
+            <?php foreach (($booking['incidental_charges'] ?? []) as $ic): ?>
+                <tr>
+                    <td>
+                        <?= htmlspecialchars($ic['description']) ?>
+                        <div style="font-size: 11px; color: #6b7280;"><?= $ic['charge_type'] === 'damage_fee' ? 'Phí đền bù hư hỏng phòng' : 'Dịch vụ dùng thêm trong phòng' ?></div>
+                    </td>
+                    <td class="num"><?= (int)$ic['quantity'] ?></td>
+                    <td class="num"><?= number_format((float)$ic['unit_price'], 0, ',', '.') ?> ₫</td>
+                    <td class="num"><?= number_format((float)$ic['subtotal'], 0, ',', '.') ?> ₫</td>
+                </tr>
+            <?php endforeach; ?>
             <tr>
                 <td colspan="3" class="num">Tiền phòng tạm tính (Đã gồm 8% VAT &amp; 5% phí phục vụ):</td>
                 <td class="num"><?= number_format((float)$booking['subtotal'], 0, ',', '.') ?> ₫</td>

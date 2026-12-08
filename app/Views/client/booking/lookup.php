@@ -121,6 +121,20 @@
                                 </tr>
                             <?php endforeach; ?>
                         <?php endif; ?>
+
+                        <?php if (!empty($booking['incidental_charges'])): ?>
+                            <?php foreach ($booking['incidental_charges'] as $ic): ?>
+                                <tr>
+                                    <td>
+                                        <?= htmlspecialchars($ic['description']) ?> (x<?= (int)$ic['quantity'] ?>)
+                                        <small style="color: <?= $ic['charge_type'] === 'damage_fee' ? 'var(--danger)' : 'var(--warning)' ?>; margin-left: 6px;">
+                                            [<?= $ic['charge_type'] === 'damage_fee' ? 'Đền bù hư hỏng' : 'Dịch vụ phòng' ?>]
+                                        </small>
+                                    </td>
+                                    <td style="text-align: right;"><?= number_format((float)$ic['subtotal'], 0, ',', '.') ?> ₫</td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
                     </tbody>
                 </table>
 

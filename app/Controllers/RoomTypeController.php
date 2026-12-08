@@ -130,6 +130,7 @@ final class RoomTypeController extends Controller
             'max_guests' => (int)($_POST['max_guests'] ?? 2),
             'bed_type' => trim((string)($_POST['bed_type'] ?? '')),
             'base_price' => (float)($_POST['base_price'] ?? 0),
+            'weekend_surcharge_percent' => (float)($_POST['weekend_surcharge_percent'] ?? 20),
             'thumbnail' => $thumbnail,
             'status' => in_array($_POST['status'] ?? '', ['active', 'inactive'], true) ? $_POST['status'] : 'active',
             'allow_prebooking' => isset($_POST['allow_prebooking']) ? 1 : 0,

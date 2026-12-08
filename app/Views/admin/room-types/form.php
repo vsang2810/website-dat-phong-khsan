@@ -49,8 +49,14 @@
         </label>
 
         <label>
-            <span>Giá niêm yết / đêm (₫) *</span>
+            <span>Giá niêm yết / đêm (Ngày thường T2–T5) (₫) *</span>
             <input required type="number" min="1000" step="1000" name="base_price" value="<?= $v('base_price') ?>" placeholder="2500000">
+        </label>
+
+        <label>
+            <span>Phụ thu cuối tuần T6–CN (%)</span>
+            <input type="number" min="0" max="200" step="1" name="weekend_surcharge_percent" value="<?= $v('weekend_surcharge_percent', '20') ?>" placeholder="20">
+            <small style="display: block; color: var(--muted); margin-top: 4px; font-size: 12px;">Áp dụng tự động cho đêm Thứ 6, Thứ 7, Chủ nhật (cộng dồn với mùa cao điểm nếu có).</small>
         </label>
 
         <label>

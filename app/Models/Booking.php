@@ -5,8 +5,33 @@ final class Booking extends Model
 {
     private const BOOKING_BLOCK_STATUSES = "('pending_payment','pending_hotel_payment','confirmed','checked_in')";
 
+    public static function expireUnpaidDepositsStatic(): int
+    {
+        try {
+            $stmt = Database::connection()->prepare(
+                "UPDATE bookings
+                 SET booking_status = 'cancelled',
+                     cancellation_reason = COALESCE(NULLIF(cancellation_reason, ''), 'Tự động hủy do quá hạn 24 giờ chưa đặt cọc 30% qua SePay')
+                 WHERE booking_status IN ('pending_payment', 'pending_hotel_payment')
+                   AND payment_status = 'unpaid'
+                   AND deposit_deadline IS NOT NULL
+                   AND deposit_deadline < NOW()"
+            );
+            $stmt->execute();
+            return $stmt->rowCount();
+        } catch (Throwable $e) {
+            return 0;
+        }
+    }
+
+    public function expireUnpaidDeposits(): int
+    {
+        return self::expireUnpaidDepositsStatic();
+    }
+
     public function paginate(array $f, int $page = 1, int $perPage = 12): array
     {
+        $this->expireUnpaidDeposits();
         $where = [];
         $params = [];
         if ($f['q'] !== '') {
@@ -48,6 +73,7 @@ final class Booking extends Model
 
     public function find(int $id): ?array
     {
+        $this->expireUnpaidDeposits();
         $st = $this->db->prepare(
             "SELECT b.*,h.name hotel_name,h.address hotel_address,h.phone hotel_phone,h.email hotel_email,
                     h.check_in_time, h.check_out_time,
@@ -92,6 +118,16 @@ final class Booking extends Model
         $st->execute(['id' => $id]);
         $b['payments'] = $st->fetchAll();
 
+        $st = $this->db->prepare(
+            'SELECT ic.*, u.full_name AS staff_name
+             FROM booking_incidental_charges ic
+             LEFT JOIN users u ON u.id = ic.created_by
+             WHERE ic.booking_id = :id
+             ORDER BY ic.id ASC'
+        );
+        $st->execute(['id' => $id]);
+        $b['incidental_charges'] = $st->fetchAll();
+
         return $b;
     }
 
@@ -123,6 +159,7 @@ final class Booking extends Model
 
     public function getByUser(int $userId): array
     {
+        $this->expireUnpaidDeposits();
         $sql = "SELECT b.id, b.booking_code, b.check_in, b.check_out, b.number_of_nights,
                        b.total_guests, b.total_amount, b.payment_method, b.booking_status,
                        b.payment_status, b.created_at, h.name AS hotel_name,
@@ -290,8 +327,9 @@ final class Booking extends Model
                     );
                 }
 
-                $unitPrice = (float)$roomType['base_price'];
-                $singleSub = $unitPrice * $numberOfNights;
+                $rtPricing = (new RoomType())->calculateStayPricing((int)$reqRoomTypeId, $checkIn, $checkOut, 1);
+                $unitPrice = (float)$rtPricing['avg_night_price'];
+                $singleSub = (float)$rtPricing['single_room_subtotal'];
                 $roomSubtotal += $singleSub * $qty;
 
                 foreach ($foundRooms as $fr) {
@@ -407,12 +445,13 @@ final class Booking extends Model
 
             $discountAmount = min($roomSubtotal, $discountAmount + $ratePlanDiscount + $loyaltyDiscount);
 
-            // Total amount
+            // Total amount & mandatory 30% SePay deposit within 24h (even for pay_at_hotel)
             $totalAmount = max(0.0, $roomSubtotal - $discountAmount + $serviceAmount);
-            $depositAmount = $paymentMethod === 'online'
-                ? ($onlinePayMode === 'full' ? $totalAmount : (float)round($totalAmount * 0.30, 0))
-                : 0.0;
+            $depositAmount = ($paymentMethod === 'online' && $onlinePayMode === 'full')
+                ? $totalAmount
+                : (float)round($totalAmount * 0.30, 0);
             $remainingAmount = $totalAmount;
+            $depositDeadline = date('Y-m-d H:i:s', time() + 86400);
 
             // Generate unique booking code
             do {
@@ -435,12 +474,12 @@ final class Booking extends Model
                 "INSERT INTO bookings (
                     booking_code, user_id, hotel_id, promotion_id, guest_name, guest_email,
                     guest_phone, check_in, check_out, total_guests, total_adults, total_children, children_ages, number_of_nights,
-                    subtotal, discount_amount, service_amount, total_amount, deposit_amount, remaining_amount,
+                    subtotal, discount_amount, service_amount, total_amount, deposit_amount, remaining_amount, deposit_deadline,
                     payment_method, booking_status, payment_status, special_request, confirmed_at
                 ) VALUES (
                     :booking_code, :user_id, :hotel_id, :promotion_id, :guest_name, :guest_email,
                     :guest_phone, :check_in, :check_out, :total_guests, :total_adults, :total_children, :children_ages, :number_of_nights,
-                    :subtotal, :discount_amount, :service_amount, :total_amount, :deposit_amount, :remaining_amount,
+                    :subtotal, :discount_amount, :service_amount, :total_amount, :deposit_amount, :remaining_amount, :deposit_deadline,
                     :payment_method, :booking_status, :payment_status, :special_request, :confirmed_at
                 )"
             );
@@ -465,6 +504,7 @@ final class Booking extends Model
                 'total_amount' => $totalAmount,
                 'deposit_amount' => $depositAmount,
                 'remaining_amount' => $remainingAmount,
+                'deposit_deadline' => $depositDeadline,
                 'payment_method' => $paymentMethod,
                 'booking_status' => $bookingStatus,
                 'payment_status' => $paymentStatus,
@@ -541,14 +581,14 @@ final class Booking extends Model
             } else {
                 $insPayment->execute([
                     'booking_id' => $bookingId,
-                    'txn_code' => 'HTL-' . $bookingCode,
+                    'txn_code' => $txnCode,
                     'method' => 'pay_at_hotel',
-                    'payment_type' => 'full',
-                    'amount' => $totalAmount,
+                    'payment_type' => 'deposit',
+                    'amount' => $depositAmount,
                     'status' => 'pending',
-                    'gateway' => 'Thanh toán tại quầy',
+                    'gateway' => 'SePay · TPBank',
                     'paid_at' => null,
-                    'note' => 'Đơn thanh toán tại quầy khi nhận phòng. Chờ nhân viên thu tiền và xác nhận.',
+                    'note' => 'Thanh toán tại quầy: Cọc 30% qua SePay trong vòng 24 giờ để giữ phòng, 70% còn lại thanh toán khi Check-out.',
                 ]);
             }
 
@@ -655,32 +695,33 @@ final class Booking extends Model
                     ->execute(['ps' => $newPaymentStatus, 'rem' => $remaining, 'staff' => $staff, 'id' => $id]);
             } elseif ($action === 'confirm_hotel_payment') {
                 if ($method !== 'pay_at_hotel' || $status !== 'pending_hotel_payment') {
-                    throw new RuntimeException('Đơn không ở trạng thái chờ thanh toán tại khách sạn.');
+                    throw new RuntimeException('Đơn không ở trạng thái chờ cọc / thanh toán tại khách sạn.');
                 }
-                $st = $this->db->prepare("SELECT id FROM payments WHERE booking_id=:id AND payment_method='pay_at_hotel' ORDER BY id DESC LIMIT 1");
+                $depositAmount = (float)($b['deposit_amount'] ?? 0);
+                $totalAmount = (float)($b['total_amount'] ?? 0);
+                $paidNow = $depositAmount > 0 ? $depositAmount : $totalAmount;
+                $remaining = max(0.0, $totalAmount - $paidNow);
+                $newPaymentStatus = $remaining > 0 ? 'partially_paid' : 'paid';
+
+                $st = $this->db->prepare("SELECT id FROM payments WHERE booking_id=:id ORDER BY id DESC LIMIT 1");
                 $st->execute(['id' => $id]);
                 $pid = $st->fetchColumn();
                 if ($pid) {
-                    $this->db->prepare("UPDATE payments SET payment_status='success',paid_at=NOW(),confirmed_by=:staff,note=CONCAT(COALESCE(note,''),' | Admin xác nhận đã thu tại quầy') WHERE id=:pid")
+                    $this->db->prepare("UPDATE payments SET payment_status='success',paid_at=NOW(),confirmed_by=:staff,note=CONCAT(COALESCE(note,''),' | Admin xác nhận đã nhận tiền cọc 30%') WHERE id=:pid")
                         ->execute(['staff' => $staff, 'pid' => $pid]);
                 } else {
-                    $this->db->prepare("INSERT INTO payments(booking_id,payment_method,amount,payment_status,paid_at,confirmed_by,note) VALUES(:id,'pay_at_hotel',:amount,'success',NOW(),:staff,'Admin xác nhận đã thu tại quầy')")
-                        ->execute(['id' => $id, 'amount' => $b['total_amount'], 'staff' => $staff]);
+                    $this->db->prepare("INSERT INTO payments(booking_id,payment_method,payment_type,amount,payment_status,paid_at,confirmed_by,note) VALUES(:id,'pay_at_hotel','deposit',:amount,'success',NOW(),:staff,'Admin xác nhận đã nhận tiền cọc 30%')")
+                        ->execute(['id' => $id, 'amount' => $paidNow, 'staff' => $staff]);
                 }
-                $this->db->prepare("UPDATE bookings SET payment_status='paid',remaining_amount=0,booking_status='confirmed',confirmed_by=:staff,confirmed_at=NOW() WHERE id=:id")
-                    ->execute(['staff' => $staff, 'id' => $id]);
-            } elseif ($action === 'check_in' && in_array($status, ['confirmed', 'pending_hotel_payment'], true)) {
+                $this->db->prepare("UPDATE bookings SET payment_status=:ps,remaining_amount=:rem,booking_status='confirmed',confirmed_by=:staff,confirmed_at=NOW() WHERE id=:id")
+                    ->execute(['ps' => $newPaymentStatus, 'rem' => $remaining, 'staff' => $staff, 'id' => $id]);
+            } elseif ($action === 'check_in' && $status === 'confirmed') {
                 $checkInTimestamp = $actualTime !== '' ? strtotime($actualTime) : time();
                 if ($checkInTimestamp === false) {
                     throw new RuntimeException('Thời gian nhận phòng không hợp lệ.');
                 }
                 $checkInAt = date('Y-m-d H:i:s', $checkInTimestamp);
-                $collectAmount = (float)$b['remaining_amount'] > 0 ? (float)$b['remaining_amount'] : ($status === 'pending_hotel_payment' ? (float)$b['total_amount'] : 0.0);
-                if ($collectAmount > 0) {
-                    $this->db->prepare("INSERT INTO payments(booking_id,payment_method,payment_type,amount,payment_status,paid_at,confirmed_by,note) VALUES(:id,'pay_at_hotel','balance',:amount,'success',NOW(),:staff,'Thu phần còn lại khi nhận phòng')")
-                        ->execute(['id' => $id, 'amount' => $collectAmount, 'staff' => $staff]);
-                }
-                $this->db->prepare("UPDATE bookings SET payment_status='paid',remaining_amount=0,booking_status='checked_in',actual_check_in=:actual_time,confirmed_by=:staff,confirmed_at=COALESCE(confirmed_at,NOW()) WHERE id=:id")
+                $this->db->prepare("UPDATE bookings SET booking_status='checked_in',actual_check_in=:actual_time,confirmed_by=:staff,confirmed_at=COALESCE(confirmed_at,NOW()) WHERE id=:id")
                     ->execute(['actual_time' => $checkInAt, 'staff' => $staff, 'id' => $id]);
             } elseif ($action === 'complete' && $status === 'checked_in') {
                 $checkOutTimestamp = $actualTime !== '' ? strtotime($actualTime) : time();
@@ -692,7 +733,7 @@ final class Booking extends Model
                     throw new RuntimeException('Giờ trả phòng phải sau giờ nhận phòng thực tế.');
                 }
                 if ((float)($b['remaining_amount'] ?? 0) > 0) {
-                    $this->db->prepare("INSERT INTO payments(booking_id,payment_method,payment_type,amount,payment_status,paid_at,confirmed_by,note) VALUES(:id,'pay_at_hotel','balance',:amount,'success',NOW(),:staff,'Thu phần còn lại / gia hạn lưu trú khi trả phòng')")
+                    $this->db->prepare("INSERT INTO payments(booking_id,payment_method,payment_type,amount,payment_status,paid_at,confirmed_by,note) VALUES(:id,'pay_at_hotel','balance',:amount,'success',NOW(),:staff,'Thu nốt tiền phòng, dịch vụ phát sinh & đền bù khi Check-out')")
                         ->execute(['id' => $id, 'amount' => (float)$b['remaining_amount'], 'staff' => $staff]);
                 }
                 $this->db->prepare("UPDATE bookings SET payment_status='paid',remaining_amount=0,booking_status='completed',actual_check_out=:actual_time WHERE id=:id")
@@ -715,6 +756,7 @@ final class Booking extends Model
         string $referenceCode = '',
         string $gateway = 'SePay · TPBank'
     ): bool {
+        $this->expireUnpaidDeposits();
         $this->db->beginTransaction();
         try {
             $st = $this->db->prepare('SELECT * FROM bookings WHERE booking_code = :code FOR UPDATE');
@@ -730,7 +772,7 @@ final class Booking extends Model
                 return true;
             }
 
-            if ($b['payment_method'] !== 'online' || $b['booking_status'] !== 'pending_payment') {
+            if (!in_array($b['booking_status'], ['pending_payment', 'pending_hotel_payment'], true)) {
                 $this->db->rollBack();
                 return false;
             }
@@ -871,6 +913,75 @@ final class Booking extends Model
         }
     }
 
+    public function addIncidentalCharge(
+        int $bookingId,
+        string $chargeType,
+        string $description,
+        int $quantity,
+        float $unitPrice,
+        int $adminId
+    ): void {
+        if (!in_array($chargeType, ['in_room_service', 'damage_fee'], true)) {
+            throw new RuntimeException('Loại phí phát sinh không hợp lệ.');
+        }
+        $description = trim($description);
+        if ($description === '' || $quantity < 1 || $unitPrice <= 0) {
+            throw new RuntimeException('Vui lòng nhập mô tả, số lượng và đơn giá hợp lệ.');
+        }
+        $subtotal = round($quantity * $unitPrice, 0);
+
+        $this->db->beginTransaction();
+        try {
+            $st = $this->db->prepare('SELECT * FROM bookings WHERE id = :id FOR UPDATE');
+            $st->execute(['id' => $bookingId]);
+            $b = $st->fetch();
+            if (!$b) {
+                throw new RuntimeException('Không tìm thấy đơn đặt phòng.');
+            }
+            if (!in_array($b['booking_status'], ['confirmed', 'checked_in'], true)) {
+                throw new RuntimeException('Chỉ có thể thêm dịch vụ/đền bù trong phòng cho đơn đã xác nhận hoặc đang lưu trú.');
+            }
+
+            $ins = $this->db->prepare(
+                "INSERT INTO booking_incidental_charges (booking_id, charge_type, description, quantity, unit_price, subtotal, created_by)
+                 VALUES (:bid, :type, :desc, :qty, :price, :sub, :uid)"
+            );
+            $ins->execute([
+                'bid' => $bookingId,
+                'type' => $chargeType,
+                'desc' => $description,
+                'qty' => $quantity,
+                'price' => $unitPrice,
+                'sub' => $subtotal,
+                'uid' => $adminId > 0 ? $adminId : null,
+            ]);
+
+            $newPaymentStatus = $b['payment_status'] === 'paid' ? 'partially_paid' : $b['payment_status'];
+            $upd = $this->db->prepare(
+                "UPDATE bookings
+                 SET incidental_amount = incidental_amount + :sub1,
+                     total_amount = total_amount + :sub2,
+                     remaining_amount = remaining_amount + :sub3,
+                     payment_status = :ps
+                 WHERE id = :id"
+            );
+            $upd->execute([
+                'sub1' => $subtotal,
+                'sub2' => $subtotal,
+                'sub3' => $subtotal,
+                'ps' => $newPaymentStatus,
+                'id' => $bookingId,
+            ]);
+
+            $this->db->commit();
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
     public function extendStay(int $bookingId, int $extraNights, ?int $userId = null): array
     {
         if ($extraNights < 1 || $extraNights > 30) {
@@ -897,7 +1008,7 @@ final class Booking extends Model
             $newCheckOut = date('Y-m-d', strtotime($oldCheckOut . " +{$extraNights} days"));
 
             $roomsStmt = $this->db->prepare(
-                "SELECT br.*, r.room_number, r.floor_number, r.status AS room_status
+                "SELECT br.*, r.room_number, r.floor_number, r.room_type_id, r.status AS room_status
                  FROM booking_rooms br
                  INNER JOIN rooms r ON r.id = br.room_id
                  WHERE br.booking_id = :id
@@ -943,7 +1054,11 @@ final class Booking extends Model
                 }
 
                 $qty = max(1, (int)($r['quantity'] ?? 1));
-                $roomAdded = (float)$r['price_per_night'] * $qty * $extraNights;
+                $extPricing = (new RoomType())->calculateStayPricing((int)$r['room_type_id'], $oldCheckOut, $newCheckOut, $qty);
+                $roomAdded = (float)$extPricing['room_subtotal'];
+                if ($roomAdded <= 0) {
+                    $roomAdded = (float)$r['price_per_night'] * $qty * $extraNights;
+                }
                 $addedAmount += $roomAdded;
 
                 $updRoom = $this->db->prepare('UPDATE booking_rooms SET subtotal = subtotal + :added WHERE id = :id');

@@ -50,6 +50,10 @@
                 <span class="nav-icon"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg></span>
                 <span>Khuyến mãi</span>
             </a>
+            <a class="nav-link <?= ($activeMenu ?? '') === 'pricing' ? 'active' : '' ?>" href="<?= BASE_URL ?>/admin/pricing">
+                <span class="nav-icon"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
+                <span>Giá mùa &amp; Cuối tuần</span>
+            </a>
             <a class="nav-link <?= ($activeMenu ?? '') === 'services' ? 'active' : '' ?>" href="<?= BASE_URL ?>/admin/services">
                 <span class="nav-icon"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h18"/><path d="M5 11V7a7 7 0 0 1 14 0v4"/><path d="M12 4v3"/><path d="M3 15h18"/><path d="M7 15v4"/><path d="M17 15v4"/></svg></span>
                 <span>Dịch vụ</span>

@@ -358,4 +358,30 @@ INSERT IGNORE INTO chat_messages (id,conversation_id,sender_id,sender_type,messa
  INDEX idx_password_resets_expires (expires_at)
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS booking_incidental_charges (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ booking_id BIGINT UNSIGNED NOT NULL,
+ charge_type ENUM('in_room_service','damage_fee') NOT NULL DEFAULT 'in_room_service',
+ description VARCHAR(255) NOT NULL,
+ quantity INT UNSIGNED NOT NULL DEFAULT 1,
+ unit_price DECIMAL(15,2) NOT NULL DEFAULT 0.00,
+ subtotal DECIMAL(15,2) NOT NULL DEFAULT 0.00,
+ created_by BIGINT UNSIGNED NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ INDEX idx_incidental_booking (booking_id),
+ FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE,
+ FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS seasonal_pricing_rules (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ name VARCHAR(150) NOT NULL,
+ start_date DATE NOT NULL,
+ end_date DATE NOT NULL,
+ surcharge_percent DECIMAL(5,2) NOT NULL DEFAULT 25.00,
+ status ENUM('active','inactive') NOT NULL DEFAULT 'active',
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ INDEX idx_season_dates (status, start_date, end_date)
+) ENGINE=InnoDB;
+
 -- Password cho admin chưa được gán. Xem README để tạo hash an toàn bằng PHP.

@@ -47,6 +47,8 @@ final class ClientBookingController extends Controller
         $nights = max(1, (int)$diff->days);
 
         $availableCount = $this->roomTypeModel->checkAvailableRoomsCount($roomTypeId, $checkIn, $checkOut);
+        $availableFloors = $this->roomTypeModel->getAvailableFloors($roomTypeId, $checkIn, $checkOut);
+        $stayPricing = $this->roomTypeModel->calculateStayPricing($roomTypeId, $checkIn, $checkOut, $roomQuantity);
         $services = $this->serviceModel->allActive();
         $promotions = $this->promotionModel->allActive();
 
@@ -64,6 +66,7 @@ final class ClientBookingController extends Controller
             'children' => $children,
             'roomQuantity' => $roomQuantity,
             'nights' => $nights,
+            'stayPricing' => $stayPricing,
             'availableCount' => $availableCount,
             'services' => $services,
             'promotions' => $promotions,
@@ -319,12 +322,10 @@ final class ClientBookingController extends Controller
 
     private function redirectAfterBookingCreated(array $result, string $paymentMethod): never
     {
-        if ($paymentMethod === 'online') {
-            $this->redirect('/booking/pay?code=' . urlencode($result['booking_code']));
+        if ($paymentMethod === 'pay_at_hotel') {
+            $_SESSION['flash_warning'] = 'Đơn thanh toán tại quầy cần đặt cọc 30% qua SePay trong vòng 24 giờ để giữ phòng (nếu quá 24 giờ chưa cọc, hệ thống sẽ tự động hủy phòng).';
         }
-
-        $_SESSION['flash_success'] = 'Đặt phòng thành công. Mã đơn của bạn là: ' . $result['booking_code'];
-        $this->redirect('/booking/success?code=' . urlencode($result['booking_code']));
+        $this->redirect('/booking/pay?code=' . urlencode($result['booking_code']));
     }
 
     public function pay(): void
@@ -500,7 +501,7 @@ final class ClientBookingController extends Controller
             || in_array($booking['booking_status'], ['confirmed', 'checked_in', 'completed'], true);
 
         // Optional active check via SePay User API when running locally without public webhook
-        if (!$isPaid && $booking['booking_status'] === 'pending_payment' && $booking['payment_method'] === 'online') {
+        if (!$isPaid && in_array($booking['booking_status'], ['pending_payment', 'pending_hotel_payment'], true)) {
             if ($apiConfigured) {
                 $this->syncSepayTransactions($booking, $sepay);
                 $booking = $this->bookingModel->findByCode($code) ?? $booking;
@@ -844,5 +845,20 @@ final class ClientBookingController extends Controller
 
         $calc = $this->promotionModel->calculateDiscount($promo, $subtotal);
         $this->json($calc);
+    }
+
+    public function calculatePrice(): void
+    {
+        $roomTypeId = (int)($_GET['room_type_id'] ?? 0);
+        $checkIn = trim((string)($_GET['check_in'] ?? ''));
+        $checkOut = trim((string)($_GET['check_out'] ?? ''));
+        $roomQty = max(1, min(5, (int)($_GET['room_quantity'] ?? 1)));
+
+        if ($roomTypeId <= 0 || !$this->isValidDate($checkIn) || !$this->isValidDate($checkOut) || $checkOut <= $checkIn) {
+            $this->json(['success' => false], 400);
+        }
+
+        $pricing = $this->roomTypeModel->calculateStayPricing($roomTypeId, $checkIn, $checkOut, $roomQty);
+        $this->json(['success' => true] + $pricing);
     }
 }

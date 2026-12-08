@@ -249,10 +249,10 @@
                             <div class="payment-radio-title">
                                 <input type="radio" name="payment_method" value="pay_at_hotel">
                                 <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/></svg>
-                                <span>Thanh toán tại quầy</span>
+                                <span>Thanh toán tại quầy (Cọc trước 30% qua SePay)</span>
                             </div>
                             <div class="payment-radio-desc">
-                                Không cọc online. Thanh toán đủ tại quầy khi nhận phòng, tùy tình trạng phòng còn trống.
+                                Cần đặt cọc 30% qua SePay trong vòng 24 giờ để giữ phòng (quá 24h sẽ tự động hủy). 70% còn lại và phát sinh thanh toán khi Check-out.
                             </div>
                         </label>
                     </div>
@@ -286,7 +286,7 @@
                         </div>
                         <div style="flex: 1; min-width: 220px; font-size: 13px; color: var(--text-muted); line-height: 1.6;">
                             <div style="font-weight: 600; color: var(--dark); margin-bottom: 6px;">Cổng thanh toán VietQR · SePay</div>
-                            <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px;">
+                            <div id="onlinePayModeRow" style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px;">
                                 <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--dark); font-weight: 500;">
                                     <input type="radio" name="online_pay_mode" value="deposit" checked>
                                     <span>Cọc trước 30%</span>
@@ -345,14 +345,24 @@
                         <span><strong id="calcNights"><?= $nights ?></strong> đêm · <strong id="calcRoomQty"><?= (int)($roomQuantity ?? 1) ?></strong> phòng</span>
                     </div>
 
+                    <?php $initRoomSub = (float)($stayPricing['room_subtotal'] ?? ((float)$room['base_price'] * $nights * max(1, (int)($roomQuantity ?? 1)))); ?>
+                    <div id="nightPricingBreakdown" style="background: var(--primary-soft); padding: 8px 10px; border-radius: 6px; margin: 8px 0; font-size: 11px; color: var(--text-muted); display: grid; gap: 4px;">
+                        <?php foreach (($stayPricing['breakdown'] ?? []) as $nb): ?>
+                            <div style="display: flex; justify-content: space-between; gap: 8px;">
+                                <span><?= htmlspecialchars($nb['display_date']) ?> (<?= htmlspecialchars($nb['label']) ?>)</span>
+                                <strong class="tabular-nums" style="color: var(--dark);"><?= number_format((float)$nb['price'], 0, ',', '.') ?> ₫</strong>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+
                     <div class="booking-calc-row">
                         <span>Tiền phòng tạm tính:</span>
-                        <strong id="calcRoomSubtotal"><?= number_format((float)$room['base_price'] * $nights * max(1, (int)($roomQuantity ?? 1)), 0, ',', '.') ?> ₫</strong>
+                        <strong id="calcRoomSubtotal" data-dynamic-subtotal="<?= $initRoomSub ?>"><?= number_format($initRoomSub, 0, ',', '.') ?> ₫</strong>
                     </div>
 
                     <div class="booking-calc-row" style="font-size: 12px; color: var(--text-muted);">
                         <span>Trong đó (8% VAT &amp; 5% phí DV):</span>
-                        <span id="calcIncludedTax" class="tabular-nums"><?= number_format(round(((float)$room['base_price'] * $nights * max(1, (int)($roomQuantity ?? 1))) * (0.13 / 1.13)), 0, ',', '.') ?> ₫</span>
+                        <span id="calcIncludedTax" class="tabular-nums"><?= number_format(round($initRoomSub * (0.13 / 1.13)), 0, ',', '.') ?> ₫</span>
                     </div>
 
                     <div class="booking-calc-row">
@@ -376,7 +386,7 @@
                         <strong id="calcDeposit">0 ₫</strong>
                     </div>
                     <div class="booking-calc-row">
-                        <span>Còn lại khi nhận phòng:</span>
+                        <span>Còn lại khi Check-out:</span>
                         <strong id="calcRemaining">0 ₫</strong>
                     </div>
 

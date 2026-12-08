@@ -124,6 +124,22 @@
                         <?php endforeach; ?>
                     <?php endif; ?>
 
+                    <?php if (!empty($booking['incidental_charges'])): ?>
+                        <?php foreach ($booking['incidental_charges'] as $ic): ?>
+                            <tr>
+                                <td>
+                                    <?= htmlspecialchars($ic['description']) ?>
+                                    <div style="font-size: 11px; color: <?= $ic['charge_type'] === 'damage_fee' ? 'var(--danger)' : 'var(--warning)' ?>;">
+                                        <?= $ic['charge_type'] === 'damage_fee' ? 'Phí đền bù hư hỏng phòng' : 'Dịch vụ dùng thêm trong phòng' ?>
+                                    </div>
+                                </td>
+                                <td style="text-align: center;"><?= (int)$ic['quantity'] ?></td>
+                                <td style="text-align: right;"><?= number_format((float)$ic['unit_price'], 0, ',', '.') ?> ₫</td>
+                                <td style="text-align: right;"><?= number_format((float)$ic['subtotal'], 0, ',', '.') ?> ₫</td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+
                     <tr>
                         <td colspan="3" style="text-align: right; border-top: 1px solid var(--border);">Tiền phòng tạm tính (<?= count($booking['rooms'] ?? []) ?: 1 ?> phòng):</td>
                         <td style="text-align: right; border-top: 1px solid var(--border);"><?= number_format((float)$booking['subtotal'], 0, ',', '.') ?> ₫</td>
@@ -196,9 +212,18 @@
                     <?php if ($booking['payment_status'] === 'paid'): ?>
                         <span class="status-badge status-paid" style="font-size: 13px; padding: 6px 14px;">Đã thanh toán đủ</span>
                     <?php elseif ($booking['payment_status'] === 'partially_paid'): ?>
-                        <span class="status-badge status-paid" style="font-size: 13px; padding: 6px 14px;">Đã cọc <?= number_format((float)($booking['deposit_amount'] ?? 0), 0, ',', '.') ?> ₫ · Còn <?= number_format((float)($booking['remaining_amount'] ?? 0), 0, ',', '.') ?> ₫ tại quầy</span>
+                        <span class="status-badge status-paid" style="font-size: 13px; padding: 6px 14px;">Đã cọc <?= number_format((float)($booking['deposit_amount'] ?? 0), 0, ',', '.') ?> ₫ · Còn <?= number_format((float)($booking['remaining_amount'] ?? 0), 0, ',', '.') ?> ₫ khi Check-out</span>
                     <?php else: ?>
-                        <span class="status-badge status-pending" style="font-size: 13px; padding: 6px 14px;">Chờ thanh toán tại quầy</span>
+                        <div style="text-align: right;">
+                            <span class="status-badge status-pending" style="font-size: 13px; padding: 6px 14px;">
+                                Chờ cọc 30% qua SePay<?= !empty($booking['deposit_deadline']) ? (' (trước ' . date('H:i d/m', strtotime($booking['deposit_deadline'])) . ')') : '' ?>
+                            </span>
+                            <?php if (in_array($booking['booking_status'], ['pending_payment', 'pending_hotel_payment'], true)): ?>
+                                <div style="margin-top: 8px;">
+                                    <a href="<?= BASE_URL ?>/booking/pay?code=<?= urlencode($booking['booking_code']) ?>" class="btn btn-primary btn-sm">Thanh toán cọc 30% ngay</a>
+                                </div>
+                            <?php endif; ?>
+                        </div>
                     <?php endif; ?>
                 </div>
             </div>

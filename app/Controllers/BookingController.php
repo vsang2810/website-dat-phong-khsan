@@ -80,4 +80,35 @@ final class BookingController extends Controller
 
         $this->redirect('/admin/bookings/show?id=' . $id);
     }
+
+    public function addCharge(): void
+    {
+        Auth::requireAdmin();
+        $id = max(0, (int)($_POST['booking_id'] ?? 0));
+        if (!Csrf::verify($_POST['_csrf'] ?? null)) {
+            $_SESSION['flash_error'] = 'Phiên làm việc không hợp lệ.';
+            $this->redirect('/admin/bookings/show?id=' . $id);
+        }
+
+        $chargeType = trim((string)($_POST['charge_type'] ?? 'in_room_service'));
+        $description = trim((string)($_POST['description'] ?? ''));
+        $quantity = max(1, (int)($_POST['quantity'] ?? 1));
+        $unitPrice = (float)($_POST['unit_price'] ?? 0);
+
+        try {
+            (new Booking())->addIncidentalCharge(
+                $id,
+                $chargeType,
+                $description,
+                $quantity,
+                $unitPrice,
+                (int)(Auth::adminId() ?? 0)
+            );
+            $_SESSION['flash_success'] = 'Đã ghi nhận khoản phát sinh trong phòng (sẽ thu khi Check-out).';
+        } catch (Throwable $e) {
+            $_SESSION['flash_error'] = $e instanceof RuntimeException ? $e->getMessage() : 'Không thể thêm khoản phát sinh.';
+        }
+
+        $this->redirect('/admin/bookings/show?id=' . $id);
+    }
 }

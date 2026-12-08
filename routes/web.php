@@ -34,6 +34,7 @@ $router->post('/booking/cancel', [ClientBookingController::class, 'cancel']);
 $router->post('/booking/extend', [ClientBookingController::class, 'extend']);
 $router->post('/api/check-promotion', [ClientBookingController::class, 'checkPromotion']);
 $router->get('/api/group-availability', [ClientBookingController::class, 'groupAvailability']);
+$router->get('/api/calculate-price', [ClientBookingController::class, 'calculatePrice']);
 $router->get('/api/payment-status', [ClientBookingController::class, 'paymentStatus']);
 $router->post('/api/sepay/webhook', [ClientBookingController::class, 'sepayWebhook']);
 
@@ -64,6 +65,7 @@ $router->get('/admin/bookings', [BookingController::class, 'index']);
 $router->post('/admin/bookings', [BookingController::class, 'index']);
 $router->get('/admin/bookings/show', [BookingController::class, 'show']);
 $router->post('/admin/bookings/update', [BookingController::class, 'update']);
+$router->post('/admin/bookings/add-charge', [BookingController::class, 'addCharge']);
 
 $router->get('/admin/hotels', [HotelController::class, 'index']);
 $router->post('/admin/hotels', [HotelController::class, 'index']);
@@ -133,3 +135,8 @@ $router->post('/admin/contacts', [ContactController::class, 'index']);
 $router->get('/admin/contacts/show', [ContactController::class, 'show']);
 $router->post('/admin/contacts/reply', [ContactController::class, 'reply']);
 $router->post('/admin/contacts/status', [ContactController::class, 'status']);
+
+$router->get('/admin/pricing', [PricingController::class, 'index']);
+$router->post('/admin/pricing/store', [PricingController::class, 'store']);
+$router->post('/admin/pricing/toggle', [PricingController::class, 'toggle']);
+$router->post('/admin/pricing/delete', [PricingController::class, 'delete']);

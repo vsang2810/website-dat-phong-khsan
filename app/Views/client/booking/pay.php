@@ -37,7 +37,12 @@
                 <div>
                     <div id="sepayStatusBox" style="background: var(--warning-bg); border: 1px solid #f0d7a8; color: var(--warning); padding: 14px 16px; border-radius: var(--radius-sm); font-size: 14px; font-weight: 500; margin-bottom: 20px; display: flex; align-items: center; gap: 10px;">
                         <svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                        <span id="sepayStatusText">Đang chờ nhận chuyển khoản <?= $isFullOnline ? '100%' : 'cọc 30%' ?>. Trang sẽ tự động cập nhật sau khi đối soát.</span>
+                        <span id="sepayStatusText">
+                            Đang chờ nhận chuyển khoản <?= $isFullOnline ? '100%' : 'cọc 30%' ?>.
+                            <?php if (!empty($booking['deposit_deadline'])): ?>
+                                Vui lòng hoàn tất trước <strong><?= date('H:i d/m/Y', strtotime($booking['deposit_deadline'])) ?></strong> (quá 24h đơn sẽ tự động hủy).
+                            <?php endif; ?>
+                        </span>
                     </div>
 
                     <div class="receipt-section-title">Thông tin chuyển khoản ngân hàng</div>

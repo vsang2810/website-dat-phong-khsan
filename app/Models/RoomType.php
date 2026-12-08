@@ -59,6 +59,7 @@ final class RoomType extends Model
     public function save(array $data, ?int $id = null): int
     {
         $allowPrebooking = isset($data['allow_prebooking']) ? (int)(bool)$data['allow_prebooking'] : 1;
+        $weekendSurcharge = isset($data['weekend_surcharge_percent']) ? max(0.0, min(200.0, (float)$data['weekend_surcharge_percent'])) : 20.0;
         $payload = [
             'hotel_id' => $data['hotel_id'],
             'name' => $data['name'],
@@ -67,6 +68,7 @@ final class RoomType extends Model
             'max_guests' => $data['max_guests'],
             'bed_type' => $data['bed_type'],
             'base_price' => $data['base_price'],
+            'weekend_surcharge_percent' => $weekendSurcharge,
             'thumbnail' => $data['thumbnail'],
             'status' => $data['status'],
             'allow_prebooking' => $allowPrebooking,
@@ -75,14 +77,15 @@ final class RoomType extends Model
             $stmt = $this->db->prepare(
                 "UPDATE room_types SET hotel_id=:hotel_id,name=:name,description=:description,
                  area=:area,max_guests=:max_guests,bed_type=:bed_type,base_price=:base_price,
+                 weekend_surcharge_percent=:weekend_surcharge_percent,
                  thumbnail=:thumbnail,status=:status,allow_prebooking=:allow_prebooking WHERE id=:id"
             );
             $stmt->execute($payload + ['id' => $id]);
             return $id;
         }
         $stmt = $this->db->prepare(
-            "INSERT INTO room_types (hotel_id,name,description,area,max_guests,bed_type,base_price,thumbnail,status,allow_prebooking)
-             VALUES (:hotel_id,:name,:description,:area,:max_guests,:bed_type,:base_price,:thumbnail,:status,:allow_prebooking)"
+            "INSERT INTO room_types (hotel_id,name,description,area,max_guests,bed_type,base_price,weekend_surcharge_percent,thumbnail,status,allow_prebooking)
+             VALUES (:hotel_id,:name,:description,:area,:max_guests,:bed_type,:base_price,:weekend_surcharge_percent,:thumbnail,:status,:allow_prebooking)"
         );
         $stmt->execute($payload);
         return (int) $this->db->lastInsertId();
@@ -350,6 +353,7 @@ final class RoomType extends Model
 
     public function checkAvailableRoomsCount(int $roomTypeId, string $checkIn, string $checkOut): int
     {
+        Booking::expireUnpaidDepositsStatic();
         $blockStatuses = self::BOOKING_BLOCK_STATUSES;
         $floorRangeSql = 'r.floor_number BETWEEN ' . Room::MIN_FLOOR . ' AND ' . Room::MAX_FLOOR;
         $sql = "SELECT COUNT(*) FROM rooms r
@@ -609,5 +613,144 @@ final class RoomType extends Model
             }
             throw $e;
         }
+    }
+
+    public function getActiveSeasonalRules(): array
+    {
+        $stmt = $this->db->query(
+            "SELECT * FROM seasonal_pricing_rules WHERE status = 'active' ORDER BY start_date ASC, id ASC"
+        );
+        return $stmt->fetchAll();
+    }
+
+    public function getAllSeasonalRules(): array
+    {
+        $stmt = $this->db->query("SELECT * FROM seasonal_pricing_rules ORDER BY start_date ASC, id ASC");
+        return $stmt->fetchAll();
+    }
+
+    public function findSeasonalRule(int $id): ?array
+    {
+        $stmt = $this->db->prepare("SELECT * FROM seasonal_pricing_rules WHERE id = :id LIMIT 1");
+        $stmt->execute(['id' => $id]);
+        return $stmt->fetch() ?: null;
+    }
+
+    public function saveSeasonalRule(array $data, ?int $id = null): int
+    {
+        $payload = [
+            'name' => trim((string)$data['name']),
+            'start_date' => $data['start_date'],
+            'end_date' => $data['end_date'],
+            'surcharge_percent' => (float)$data['surcharge_percent'],
+            'status' => in_array($data['status'] ?? '', ['active', 'inactive'], true) ? $data['status'] : 'active',
+        ];
+        if ($id) {
+            $stmt = $this->db->prepare(
+                "UPDATE seasonal_pricing_rules
+                 SET name = :name, start_date = :start_date, end_date = :end_date,
+                     surcharge_percent = :surcharge_percent, status = :status
+                 WHERE id = :id"
+            );
+            $stmt->execute($payload + ['id' => $id]);
+            return $id;
+        }
+        $stmt = $this->db->prepare(
+            "INSERT INTO seasonal_pricing_rules (name, start_date, end_date, surcharge_percent, status)
+             VALUES (:name, :start_date, :end_date, :surcharge_percent, :status)"
+        );
+        $stmt->execute($payload);
+        return (int)$this->db->lastInsertId();
+    }
+
+    public function toggleSeasonalRule(int $id): void
+    {
+        $this->db->prepare("UPDATE seasonal_pricing_rules SET status = IF(status='active','inactive','active') WHERE id = :id")
+            ->execute(['id' => $id]);
+    }
+
+    public function deleteSeasonalRule(int $id): void
+    {
+        $this->db->prepare("DELETE FROM seasonal_pricing_rules WHERE id = :id")->execute(['id' => $id]);
+    }
+
+    public function calculateStayPricing(int $roomTypeId, string $checkIn, string $checkOut, int $roomQuantity = 1): array
+    {
+        $rt = $this->find($roomTypeId);
+        if (!$rt) {
+            return [
+                'nights' => 1,
+                'single_room_subtotal' => 0.0,
+                'room_subtotal' => 0.0,
+                'avg_night_price' => 0.0,
+                'weekend_surcharge_percent' => 20.0,
+                'breakdown' => [],
+            ];
+        }
+
+        $base = (float)$rt['base_price'];
+        $weekendPctConfigured = (float)($rt['weekend_surcharge_percent'] ?? 20.0);
+        $rules = $this->getActiveSeasonalRules();
+
+        $inDt = new DateTimeImmutable($checkIn);
+        $outDt = new DateTimeImmutable($checkOut);
+        $nights = max(1, (int)$inDt->diff($outDt)->days);
+
+        $viDays = [1 => 'Thứ 2', 2 => 'Thứ 3', 3 => 'Thứ 4', 4 => 'Thứ 5', 5 => 'Thứ 6', 6 => 'Thứ 7', 7 => 'Chủ nhật'];
+        $breakdown = [];
+        $singleRoomSubtotal = 0.0;
+
+        for ($i = 0; $i < $nights; $i++) {
+            $cur = $inDt->modify("+{$i} days");
+            $dateStr = $cur->format('Y-m-d');
+            $dow = (int)$cur->format('N');
+            $isWeekend = in_array($dow, [5, 6, 7], true);
+            $weekendPct = $isWeekend ? $weekendPctConfigured : 0.0;
+
+            $seasonPct = 0.0;
+            $seasonName = null;
+            foreach ($rules as $rule) {
+                if ($dateStr >= $rule['start_date'] && $dateStr <= $rule['end_date']) {
+                    if ((float)$rule['surcharge_percent'] > $seasonPct) {
+                        $seasonPct = (float)$rule['surcharge_percent'];
+                        $seasonName = $rule['name'];
+                    }
+                }
+            }
+
+            $nightPrice = (float)round($base * (1 + $weekendPct / 100) * (1 + $seasonPct / 100), 0);
+            $singleRoomSubtotal += $nightPrice;
+
+            $tags = [];
+            if ($isWeekend && $weekendPct > 0) {
+                $tags[] = 'Cuối tuần +' . rtrim(rtrim(number_format($weekendPct, 2, '.', ''), '0'), '.') . '%';
+            } else {
+                $tags[] = 'Ngày thường';
+            }
+            if ($seasonName !== null && $seasonPct > 0) {
+                $tags[] = $seasonName . ' +' . rtrim(rtrim(number_format($seasonPct, 2, '.', ''), '0'), '.') . '%';
+            }
+
+            $breakdown[] = [
+                'date' => $dateStr,
+                'display_date' => $viDays[$dow] . ' ' . $cur->format('d/m'),
+                'is_weekend' => $isWeekend,
+                'weekend_percent' => $weekendPct,
+                'season_name' => $seasonName,
+                'season_percent' => $seasonPct,
+                'label' => implode(' · ', $tags),
+                'price' => $nightPrice,
+            ];
+        }
+
+        $roomQuantity = max(1, $roomQuantity);
+        return [
+            'nights' => $nights,
+            'single_room_subtotal' => $singleRoomSubtotal,
+            'room_subtotal' => $singleRoomSubtotal * $roomQuantity,
+            'avg_night_price' => round($singleRoomSubtotal / $nights, 0),
+            'weekend_surcharge_percent' => $weekendPctConfigured,
+            'breakdown' => $breakdown,
+        ];
     }
 }
