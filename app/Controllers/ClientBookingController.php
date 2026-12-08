@@ -342,7 +342,7 @@ final class ClientBookingController extends Controller
             return;
         }
 
-        if ($booking['payment_method'] !== 'online'
+        if (!in_array($booking['payment_method'], ['online', 'pay_at_hotel'], true)
             || in_array($booking['booking_status'], ['confirmed', 'checked_in', 'completed'], true)
             || in_array($booking['payment_status'], ['partially_paid', 'paid'], true)) {
             $this->redirect('/booking/success?code=' . urlencode($booking['booking_code']));
@@ -400,7 +400,7 @@ final class ClientBookingController extends Controller
         }
 
         $redirectUrl = '/booking/pay?code=' . urlencode($booking['booking_code']);
-        if ($booking['payment_method'] !== 'online' || $booking['booking_status'] === 'cancelled') {
+        if (!in_array($booking['payment_method'], ['online', 'pay_at_hotel'], true) || $booking['booking_status'] === 'cancelled') {
             $_SESSION['flash_error'] = 'Đơn đặt phòng này không ở trạng thái hỗ trợ tải ảnh chuyển khoản.';
             $this->redirect('/booking/lookup?code=' . urlencode($booking['booking_code']));
         }
