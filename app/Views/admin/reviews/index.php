@@ -91,7 +91,7 @@
                         </td>
                         <td><?= htmlspecialchars((string)$rev['room_type_name'], ENT_QUOTES, 'UTF-8') ?></td>
                         <td class="tabular-nums"><strong><?= (int)$rev['rating'] ?>/5 ★</strong></td>
-                        <td style="max-width: 340px;">
+                        <td class="td-wrap" style="min-width: 220px; max-width: 340px;">
                             <div style="font-size: 13px; line-height: 1.5; color: var(--ink);">
                                 <?= htmlspecialchars((string)$rev['comment'], ENT_QUOTES, 'UTF-8') ?>
                             </div>

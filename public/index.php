@@ -5,6 +5,12 @@ date_default_timezone_set('Asia/Ho_Chi_Minh');
 
 if (PHP_SAPI === 'cli-server') {
     $requestPath = rawurldecode(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/');
+    if ($requestPath === '/favicon.ico' && is_file(__DIR__ . '/favicon.svg')) {
+        header('Content-Type: image/svg+xml');
+        header('Cache-Control: public, max-age=86400');
+        readfile(__DIR__ . '/favicon.svg');
+        exit;
+    }
     $publicRoot = realpath(__DIR__);
     $publicFile = $publicRoot !== false ? realpath($publicRoot . $requestPath) : false;
     if ($requestPath !== '/' && $publicFile !== false && $publicRoot !== false

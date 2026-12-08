@@ -118,11 +118,11 @@
                                                 <?php endif; ?>
                                                 <small style="display: block; color: var(--text-muted); font-size: 11px;"><?= htmlspecialchars($b['hotel_name'] ?? 'LOTTE HOTEL') ?></small>
                                             </td>
-                                            <td class="tabular-nums">
+                                            <td class="tabular-nums nowrap">
                                                 <div><?= date('d/m/Y', strtotime($b['check_in'])) ?> – <?= date('d/m/Y', strtotime($b['check_out'])) ?></div>
                                                 <small style="color: var(--text-muted);"><?= (int)$b['number_of_nights'] ?> đêm · <?= (int)$b['total_guests'] ?> khách</small>
                                             </td>
-                                            <td class="tabular-nums">
+                                            <td class="tabular-nums nowrap">
                                                 <strong><?= number_format((float)$b['total_amount'], 0, ',', '.') ?> ₫</strong>
                                                 <small style="display: block; font-size: 11px; color: var(--text-muted);">
                                                     <?= $b['payment_method'] === 'online' ? 'Online' : 'Tại quầy' ?>

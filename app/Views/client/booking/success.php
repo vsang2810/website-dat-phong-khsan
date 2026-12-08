@@ -172,20 +172,32 @@
                         </td>
                     </tr>
                     <?php
-                        $paidDisplay = $booking['payment_status'] === 'paid'
+                        $isPaid = ($booking['payment_status'] ?? '') === 'paid';
+                        $isPartial = ($booking['payment_status'] ?? '') === 'partially_paid';
+                        $paidDisplay = $isPaid
                             ? (float)$booking['total_amount']
-                            : (float)($booking['deposit_amount'] ?? 0);
-                        $remDisplay = $booking['payment_status'] === 'paid'
+                            : ($isPartial ? (float)($booking['deposit_amount'] ?? 0) : 0.0);
+                        $requiredDeposit = (!$isPaid && !$isPartial) ? (float)($booking['deposit_amount'] ?? 0) : 0.0;
+                        $remDisplay = $isPaid
                             ? 0.0
-                            : max(0.0, (float)($booking['remaining_amount'] ?? ((float)$booking['total_amount'] - $paidDisplay)));
+                            : ($isPartial
+                                ? max(0.0, (float)($booking['remaining_amount'] ?? ((float)$booking['total_amount'] - $paidDisplay)))
+                                : max(0.0, (float)$booking['total_amount'] - $requiredDeposit));
                     ?>
-                    <?php if ($paidDisplay > 0 || $remDisplay > 0): ?>
+                    <?php if ($paidDisplay > 0): ?>
                         <tr>
                             <td colspan="3" style="text-align: right; font-size: 13px; color: var(--success);">Đã thanh toán / Đã cọc:</td>
                             <td class="tabular-nums" style="text-align: right; font-size: 13px; font-weight: 600; color: var(--success);"><?= number_format($paidDisplay, 0, ',', '.') ?> ₫</td>
                         </tr>
+                    <?php elseif ($requiredDeposit > 0): ?>
                         <tr>
-                            <td colspan="3" style="text-align: right; font-size: 13px; color: var(--dark);">Còn lại thanh toán tại khách sạn:</td>
+                            <td colspan="3" style="text-align: right; font-size: 13px; color: var(--warning);">Cần cọc giữ phòng (30% qua SePay):</td>
+                            <td class="tabular-nums" style="text-align: right; font-size: 13px; font-weight: 600; color: var(--warning);"><?= number_format($requiredDeposit, 0, ',', '.') ?> ₫</td>
+                        </tr>
+                    <?php endif; ?>
+                    <?php if ($remDisplay > 0): ?>
+                        <tr>
+                            <td colspan="3" style="text-align: right; font-size: 13px; color: var(--dark);">Còn lại thanh toán khi trả phòng (Check-out):</td>
                             <td class="tabular-nums" style="text-align: right; font-size: 13px; font-weight: 600; color: var(--dark);"><?= number_format($remDisplay, 0, ',', '.') ?> ₫</td>
                         </tr>
                     <?php endif; ?>
@@ -194,7 +206,7 @@
 
             <!-- 3. PAYMENT STATUS & INSTRUCTIONS -->
             <div class="receipt-section-title">Tình trạng thanh toán &amp; Hướng dẫn</div>
-            <div style="display: flex; justify-content: space-between; align-items: center; background: #faf8f5; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 16px 20px; margin-bottom: 24px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; background: #faf8f5; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 16px 20px; margin-bottom: 24px;">
                 <div>
                     <label style="font-size: 12px; color: var(--text-muted); display: block;">Hình thức &amp; Trạng thái:</label>
                     <div style="display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; margin-top: 4px;">
@@ -203,7 +215,7 @@
                             <span>Thanh toán trực tuyến</span>
                         <?php else: ?>
                             <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/></svg>
-                            <span>Thanh toán tại quầy khi nhận phòng</span>
+                            <span>Thanh toán tại quầy (Cọc 30% qua SePay · Còn lại khi Check-out)</span>
                         <?php endif; ?>
                     </div>
                 </div>

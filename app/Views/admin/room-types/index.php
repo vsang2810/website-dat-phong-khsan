@@ -86,7 +86,7 @@
     </div>
 
     <div class="table-wrap">
-        <table class="booking-management-table">
+        <table class="booking-management-table compact-admin-table">
             <thead>
                 <tr>
                     <th style="width: 72px;">Ảnh</th>
@@ -111,13 +111,13 @@
                     </td>
                     <td>
                         <strong style="font-size: 14px; color: var(--ink);"><?= htmlspecialchars($rt['name'], ENT_QUOTES, 'UTF-8') ?></strong>
-                        <small style="display: block; color: var(--muted); margin-top: 3px; max-width: 320px; white-space: normal; line-height: 1.4;">
+                        <small style="display: block; color: var(--muted); margin-top: 3px; max-width: 210px; white-space: normal; line-height: 1.4;">
                             <?= htmlspecialchars(mb_strimwidth((string)$rt['description'], 0, 90, '…', 'UTF-8'), ENT_QUOTES, 'UTF-8') ?>
                         </small>
                     </td>
                     <td><?= $rt['area'] !== null ? number_format((float)$rt['area'], 0, ',', '.') . ' m²' : '—' ?></td>
                     <td><strong><?= (int)$rt['max_guests'] ?></strong> khách</td>
-                    <td><?= htmlspecialchars($rt['bed_type'] ?: '—', ENT_QUOTES, 'UTF-8') ?></td>
+                    <td class="td-wrap" style="min-width: 90px; max-width: 120px;"><?= htmlspecialchars($rt['bed_type'] ?: '—', ENT_QUOTES, 'UTF-8') ?></td>
                     <td class="amount" style="text-align: right; font-weight: 700; color: #8c7962; font-size: 13px;">
                         <?= number_format((float)$rt['base_price'], 0, ',', '.') ?> ₫
                     </td>
@@ -141,7 +141,7 @@
                             </a>
                         </small>
                     </td>
-                    <td>
+                    <td class="td-wrap" style="min-width: 105px; max-width: 130px;">
                         <?php $prebookOn = !isset($rt['allow_prebooking']) || (int)$rt['allow_prebooking'] === 1; ?>
                         <form method="post" action="<?= BASE_URL ?>/admin/room-types/toggle-prebooking" style="margin: 0;">
                             <input type="hidden" name="_csrf" value="<?= htmlspecialchars(Csrf::token(), ENT_QUOTES, 'UTF-8') ?>">

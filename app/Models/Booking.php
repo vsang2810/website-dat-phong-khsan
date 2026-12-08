@@ -78,6 +78,7 @@ final class Booking extends Model
             "SELECT b.*,h.name hotel_name,h.address hotel_address,h.phone hotel_phone,h.email hotel_email,
                     h.check_in_time, h.check_out_time,
                     EXISTS(SELECT 1 FROM payments p WHERE p.booking_id=b.id AND p.payment_status='success') has_success_payment,
+                    COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.payment_status='success'), 0) paid_amount,
                     u.full_name confirmer_name, prm.name promotion_name, prm.code promotion_code
              FROM bookings b
              LEFT JOIN hotels h ON h.id=b.hotel_id

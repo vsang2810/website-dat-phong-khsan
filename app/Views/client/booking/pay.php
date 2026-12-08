@@ -88,7 +88,7 @@
 
                     <div style="display: flex; justify-content: space-between; font-size: 13px; color: var(--text-muted); padding: 12px 0; border-top: 1px solid var(--border-light); margin-bottom: 16px;" class="tabular-nums">
                         <span>Tổng giá trị đơn: <strong><?= number_format((float)$booking['total_amount'], 0, ',', '.') ?> ₫</strong></span>
-                        <span>Thanh toán tại quầy khi nhận phòng: <strong><?= number_format(max(0, (float)$booking['total_amount'] - $depositAmount), 0, ',', '.') ?> ₫</strong></span>
+                        <span>Còn lại thanh toán khi trả phòng (Check-out): <strong><?= number_format(max(0, (float)$booking['total_amount'] - $depositAmount), 0, ',', '.') ?> ₫</strong></span>
                     </div>
 
                     <div style="display: flex; gap: 12px; flex-wrap: wrap;">
