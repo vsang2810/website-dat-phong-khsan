@@ -386,7 +386,7 @@ function initBookingCalculator() {
                 const floorMap = new Map();
                 data.floors.forEach(fl => floorMap.set(Number(fl.floor_number), Number(fl.available_count)));
                 floorSelect.innerHTML = '<option value="">Bất kỳ tầng nào (Khách sạn sắp xếp phòng phù hợp nhất)</option>';
-                for (let f = 1; f <= 23; f += 1) {
+                for (let f = 33; f <= 64; f += 1) {
                     const opt = document.createElement('option');
                     opt.value = String(f);
                     const cnt = floorMap.get(f);

@@ -69,15 +69,17 @@ final class RoomController extends Controller
         }
         $number = strtoupper(trim((string)($_POST['room_number'] ?? '')));
         $floorRaw = trim((string)($_POST['floor_number'] ?? ''));
+        $floorNumber = ctype_digit($floorRaw) ? (int)$floorRaw : null;
         $data = [
             'room_type_id' => (int)($_POST['room_type_id'] ?? 0),
             'room_number' => $number,
-            'floor_number' => $floorRaw === '' ? null : (int)$floorRaw,
+            'floor_number' => $floorNumber,
             'note' => trim((string)($_POST['note'] ?? '')),
         ];
         if ($data['room_type_id'] < 1 || $number === '' || !preg_match('/^[A-Z0-9-]{1,20}$/', $number)
-            || ($floorRaw !== '' && (!preg_match('/^-?\d+$/', $floorRaw) || (int)$floorRaw < 0 || (int)$floorRaw > 200))) {
-            $_SESSION['flash_error'] = 'Vui lòng nhập mã phòng (chữ in hoa, số hoặc dấu gạch ngang), tầng và loại phòng hợp lệ.';
+            || !Room::isValidOperatingFloor($floorNumber)) {
+            $_SESSION['flash_error'] = 'Vui lòng nhập mã phòng hợp lệ, chọn hạng phòng và tầng hoạt động từ '
+                . Room::MIN_FLOOR . ' đến ' . Room::MAX_FLOOR . '.';
             $this->redirect($id ? '/admin/rooms/edit?id=' . $id : '/admin/rooms/create');
         }
         try {

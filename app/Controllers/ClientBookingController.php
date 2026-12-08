@@ -106,6 +106,11 @@ final class ClientBookingController extends Controller
             $metaNotes[] = 'Check-in dự kiến: ' . ($checkInTime !== '' ? $checkInTime : '14:00')
                 . ' | Check-out dự kiến: ' . ($checkOutTime !== '' ? $checkOutTime : '12:00');
         }
+        if ($preferredFloor !== '' && (!ctype_digit($preferredFloor) || !Room::isValidOperatingFloor((int)$preferredFloor))) {
+            $_SESSION['flash_error'] = 'Tầng ưu tiên phải nằm trong khoảng từ tầng ' . Room::MIN_FLOOR . ' đến tầng ' . Room::MAX_FLOOR . '.';
+            $this->redirect('/booking?room_type_id=' . $roomTypeId . '&check_in=' . urlencode($checkIn) . '&check_out=' . urlencode($checkOut));
+        }
+
         if ($preferredFloor !== '' && ctype_digit($preferredFloor)) {
             $metaNotes[] = 'Tầng ưu tiên: Tầng ' . (int)$preferredFloor;
         }

@@ -24,9 +24,10 @@ final class RoomType extends Model
             $where[] = 'rt.status = :status';
             $params['status'] = $status;
         }
+        $floorRangeSql = 'r.floor_number BETWEEN ' . Room::MIN_FLOOR . ' AND ' . Room::MAX_FLOOR;
         $sql = "SELECT rt.*, h.name AS hotel_name,
                        (SELECT COUNT(*) FROM rooms r WHERE r.room_type_id = rt.id) AS room_count,
-                       (SELECT COUNT(*) FROM rooms r WHERE r.room_type_id = rt.id AND r.status = 'available') AS available_room_count,
+                       (SELECT COUNT(*) FROM rooms r WHERE r.room_type_id = rt.id AND r.status = 'available' AND {$floorRangeSql}) AS available_room_count,
                        (SELECT COUNT(*) FROM room_images ri WHERE ri.room_type_id = rt.id) AS image_count,
                        (SELECT COUNT(*) FROM room_type_amenities rta WHERE rta.room_type_id = rt.id) AS amenity_count
                 FROM room_types rt INNER JOIN hotels h ON h.id = rt.hotel_id";
@@ -106,10 +107,11 @@ final class RoomType extends Model
     // Client-facing methods
     public function getFeatured(int $limit = 6): array
     {
+        $floorRangeSql = 'r.floor_number BETWEEN ' . Room::MIN_FLOOR . ' AND ' . Room::MAX_FLOOR;
         $sql = "SELECT rt.*, h.name AS hotel_name, h.address AS hotel_address,
-                       (SELECT COUNT(*) FROM rooms r WHERE r.room_type_id = rt.id AND r.status = 'available') AS total_rooms,
-                       (SELECT COUNT(*) FROM rooms r WHERE r.room_type_id = rt.id) AS total_physical_rooms,
-                       (SELECT GROUP_CONCAT(DISTINCT r.floor_number ORDER BY r.floor_number ASC SEPARATOR ', ') FROM rooms r WHERE r.room_type_id = rt.id AND r.floor_number IS NOT NULL AND r.status = 'available') AS floor_list,
+                       (SELECT COUNT(*) FROM rooms r WHERE r.room_type_id = rt.id AND r.status = 'available' AND {$floorRangeSql}) AS total_rooms,
+                       (SELECT COUNT(*) FROM rooms r WHERE r.room_type_id = rt.id AND {$floorRangeSql}) AS total_physical_rooms,
+                       (SELECT GROUP_CONCAT(DISTINCT r.floor_number ORDER BY r.floor_number ASC SEPARATOR ', ') FROM rooms r WHERE r.room_type_id = rt.id AND {$floorRangeSql} AND r.status = 'available') AS floor_list,
                        (SELECT AVG(rating) FROM reviews rev WHERE rev.room_type_id = rt.id AND rev.status = 'approved') AS avg_rating,
                        (SELECT COUNT(*) FROM reviews rev WHERE rev.room_type_id = rt.id AND rev.status = 'approved') AS review_count
                 FROM room_types rt
@@ -173,7 +175,7 @@ final class RoomType extends Model
         }
 
         if (!empty($filters['floor']) && ctype_digit((string)$filters['floor'])) {
-            $where[] = "EXISTS (SELECT 1 FROM rooms rf WHERE rf.room_type_id = rt.id AND rf.floor_number = :floor AND rf.status = 'available')";
+            $where[] = "EXISTS (SELECT 1 FROM rooms rf WHERE rf.room_type_id = rt.id AND rf.floor_number = :floor AND rf.floor_number BETWEEN " . Room::MIN_FLOOR . " AND " . Room::MAX_FLOOR . " AND rf.status = 'available')";
             $params['floor'] = (int)$filters['floor'];
         }
 
@@ -191,10 +193,11 @@ final class RoomType extends Model
         $sortKey = (string)($filters['sort'] ?? 'price_asc');
         $orderSql = $sortMap[$sortKey] ?? $sortMap['price_asc'];
 
+        $floorRangeSql = 'r.floor_number BETWEEN ' . Room::MIN_FLOOR . ' AND ' . Room::MAX_FLOOR;
         $sql = "SELECT rt.*, h.name AS hotel_name, h.address AS hotel_address,
-                       (SELECT COUNT(*) FROM rooms r WHERE r.room_type_id = rt.id AND r.status = 'available') AS total_rooms,
-                       (SELECT COUNT(*) FROM rooms r WHERE r.room_type_id = rt.id) AS total_physical_rooms,
-                       (SELECT GROUP_CONCAT(DISTINCT r.floor_number ORDER BY r.floor_number ASC SEPARATOR ', ') FROM rooms r WHERE r.room_type_id = rt.id AND r.floor_number IS NOT NULL AND r.status = 'available') AS floor_list,
+                       (SELECT COUNT(*) FROM rooms r WHERE r.room_type_id = rt.id AND r.status = 'available' AND {$floorRangeSql}) AS total_rooms,
+                       (SELECT COUNT(*) FROM rooms r WHERE r.room_type_id = rt.id AND {$floorRangeSql}) AS total_physical_rooms,
+                       (SELECT GROUP_CONCAT(DISTINCT r.floor_number ORDER BY r.floor_number ASC SEPARATOR ', ') FROM rooms r WHERE r.room_type_id = rt.id AND {$floorRangeSql} AND r.status = 'available') AS floor_list,
                        (SELECT AVG(rating) FROM reviews rev WHERE rev.room_type_id = rt.id AND rev.status = 'approved') AS avg_rating,
                        (SELECT COUNT(*) FROM reviews rev WHERE rev.room_type_id = rt.id AND rev.status = 'approved') AS review_count
                 FROM room_types rt
@@ -234,10 +237,11 @@ final class RoomType extends Model
 
     public function findWithDetails(int $id): ?array
     {
+        $floorRangeSql = 'r.floor_number BETWEEN ' . Room::MIN_FLOOR . ' AND ' . Room::MAX_FLOOR;
         $stmt = $this->db->prepare(
             "SELECT rt.*, h.name AS hotel_name, h.address AS hotel_address, h.phone AS hotel_phone,
                     h.email AS hotel_email, h.star_rating AS hotel_stars, h.check_in_time, h.check_out_time,
-                    (SELECT COUNT(*) FROM rooms r WHERE r.room_type_id = rt.id AND r.status = 'available') AS total_rooms
+                    (SELECT COUNT(*) FROM rooms r WHERE r.room_type_id = rt.id AND r.status = 'available' AND {$floorRangeSql}) AS total_rooms
              FROM room_types rt
              INNER JOIN hotels h ON h.id = rt.hotel_id
              WHERE rt.id = :id AND rt.status = 'active'
@@ -347,9 +351,11 @@ final class RoomType extends Model
     public function checkAvailableRoomsCount(int $roomTypeId, string $checkIn, string $checkOut): int
     {
         $blockStatuses = self::BOOKING_BLOCK_STATUSES;
+        $floorRangeSql = 'r.floor_number BETWEEN ' . Room::MIN_FLOOR . ' AND ' . Room::MAX_FLOOR;
         $sql = "SELECT COUNT(*) FROM rooms r
                 WHERE r.room_type_id = :room_type_id
                   AND r.status = 'available'
+                  AND {$floorRangeSql}
                   AND NOT EXISTS (
                       SELECT 1 FROM booking_rooms br
                       INNER JOIN bookings b ON b.id = br.booking_id
@@ -369,9 +375,11 @@ final class RoomType extends Model
     public function findAvailableRoom(int $roomTypeId, string $checkIn, string $checkOut): ?array
     {
         $blockStatuses = self::BOOKING_BLOCK_STATUSES;
+        $floorRangeSql = 'r.floor_number BETWEEN ' . Room::MIN_FLOOR . ' AND ' . Room::MAX_FLOOR;
         $sql = "SELECT r.* FROM rooms r
                 WHERE r.room_type_id = :room_type_id
                   AND r.status = 'available'
+                  AND {$floorRangeSql}
                   AND NOT EXISTS (
                       SELECT 1 FROM booking_rooms br
                       INNER JOIN bookings b ON b.id = br.booking_id
@@ -392,11 +400,12 @@ final class RoomType extends Model
 
     public function getActiveFloors(): array
     {
+        $floorRangeSql = 'r.floor_number BETWEEN ' . Room::MIN_FLOOR . ' AND ' . Room::MAX_FLOOR;
         $stmt = $this->db->query(
             "SELECT DISTINCT r.floor_number
              FROM rooms r
              INNER JOIN room_types rt ON rt.id = r.room_type_id
-             WHERE r.floor_number IS NOT NULL AND r.status = 'available' AND rt.status = 'active'
+             WHERE {$floorRangeSql} AND r.status = 'available' AND rt.status = 'active'
              ORDER BY r.floor_number ASC"
         );
         return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
@@ -405,11 +414,12 @@ final class RoomType extends Model
     public function getAvailableFloors(int $roomTypeId, string $checkIn, string $checkOut): array
     {
         $blockStatuses = self::BOOKING_BLOCK_STATUSES;
+        $floorRangeSql = 'r.floor_number BETWEEN ' . Room::MIN_FLOOR . ' AND ' . Room::MAX_FLOOR;
         $sql = "SELECT r.floor_number, COUNT(*) AS available_count
                 FROM rooms r
                 WHERE r.room_type_id = :room_type_id
                   AND r.status = 'available'
-                  AND r.floor_number IS NOT NULL
+                  AND {$floorRangeSql}
                   AND NOT EXISTS (
                       SELECT 1 FROM booking_rooms br
                       INNER JOIN bookings b ON b.id = br.booking_id
@@ -498,12 +508,14 @@ final class RoomType extends Model
 
             $freeAvailable = [];
             $reusableRooms = [];
-            $defaultFloor = 1;
+            $defaultFloor = Room::MIN_FLOOR;
 
             foreach ($allRooms as $r) {
-                if ($r['floor_number'] !== null && (int)$r['floor_number'] > 0) {
-                    $defaultFloor = (int)$r['floor_number'];
+                $floorVal = $r['floor_number'] !== null ? (int)$r['floor_number'] : null;
+                if (!Room::isValidOperatingFloor($floorVal)) {
+                    continue;
                 }
+                $defaultFloor = $floorVal;
                 if ($r['status'] === 'available') {
                     if ((int)$r['is_booked'] === 0) {
                         $freeAvailable[] = $r;

@@ -118,11 +118,11 @@ CREATE TABLE `booking_rooms` (
 --
 
 INSERT INTO `booking_rooms` (`id`, `booking_id`, `room_id`, `room_name_snapshot`, `room_number_snapshot`, `price_per_night`, `quantity`, `guests`, `subtotal`) VALUES
-(1, 1, 1, 'Deluxe Room', '1201', 2500000.00, 1, 2, 5000000.00),
-(2, 2, 3, 'Executive Room', '1501', 3500000.00, 1, 2, 7000000.00),
-(3, 3, 3, 'Executive Room', '1501', 3500000.00, 1, 2, 3500000.00),
-(4, 4, 6, 'Standard Room', '1001', 1800000.00, 1, 2, 1800000.00),
-(5, 5, 5, 'Presidential Suite', '2001', 12000000.00, 1, 4, 12000000.00);
+(1, 1, 1, 'Deluxe Room', '3501', 2500000.00, 1, 2, 5000000.00),
+(2, 2, 3, 'Executive Room', '4001', 3500000.00, 1, 2, 7000000.00),
+(3, 3, 3, 'Executive Room', '4001', 3500000.00, 1, 2, 3500000.00),
+(4, 4, 6, 'Standard Room', '3301', 1800000.00, 1, 2, 1800000.00),
+(5, 5, 5, 'Presidential Suite', '6001', 12000000.00, 1, 4, 12000000.00);
 
 -- --------------------------------------------------------
 
@@ -325,18 +325,18 @@ CREATE TABLE `rooms` (
 --
 
 INSERT INTO `rooms` (`id`, `room_type_id`, `room_number`, `floor_number`, `status`, `note`) VALUES
-(1, 1, '1201', 12, 'available', NULL),
-(2, 1, '1202', 12, 'available', NULL),
-(3, 2, '1501', 15, 'available', NULL),
-(4, 2, '1502', 15, 'available', NULL),
-(5, 3, '2001', 20, 'available', NULL),
-(6, 4, '1001', 10, 'available', NULL),
-(7, 4, '1002', 10, 'available', NULL),
-(8, 4, '1003', 10, 'available', NULL),
-(9, 5, '2101', 21, 'available', NULL),
-(10, 5, '2102', 21, 'available', NULL),
-(11, 6, '2201', 22, 'available', NULL),
-(12, 7, '2301', 23, 'available', NULL);
+(1, 1, '3501', 35, 'available', NULL),
+(2, 1, '3502', 35, 'available', NULL),
+(3, 2, '4001', 40, 'available', NULL),
+(4, 2, '4002', 40, 'available', NULL),
+(5, 3, '6001', 60, 'available', NULL),
+(6, 4, '3301', 33, 'available', NULL),
+(7, 4, '3302', 33, 'available', NULL),
+(8, 4, '3303', 33, 'available', NULL),
+(9, 5, '5001', 50, 'available', NULL),
+(10, 5, '5002', 50, 'available', NULL),
+(11, 6, '5501', 55, 'available', NULL),
+(12, 7, '6401', 64, 'available', NULL);
 
 -- --------------------------------------------------------
 

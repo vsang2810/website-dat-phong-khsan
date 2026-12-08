@@ -221,17 +221,24 @@ final class Booking extends Model
 
             $hotelId = (int)$roomType['hotel_id'];
 
-            // Find an available physical room (preferring customer's chosen floor if provided)
+            // Find an available physical room (only operating floors 33-64, preferring customer's chosen floor if provided)
             $preferredFloor = isset($data['preferred_floor']) && $data['preferred_floor'] !== ''
                 ? (int)$data['preferred_floor']
                 : null;
+            if ($preferredFloor !== null && !Room::isValidOperatingFloor($preferredFloor)) {
+                throw new RuntimeException(
+                    'Tầng ưu tiên phải nằm trong khoảng từ tầng ' . Room::MIN_FLOOR . ' đến tầng ' . Room::MAX_FLOOR . '.'
+                );
+            }
             $blockStatuses = self::BOOKING_BLOCK_STATUSES;
+            $floorRangeSql = 'r.floor_number BETWEEN ' . Room::MIN_FLOOR . ' AND ' . Room::MAX_FLOOR;
             $orderBy = $preferredFloor !== null
                 ? 'ORDER BY CASE WHEN r.floor_number = :preferred_floor THEN 0 ELSE 1 END, r.floor_number ASC, r.room_number ASC'
                 : 'ORDER BY r.floor_number ASC, r.room_number ASC';
             $findRoomSql = "SELECT r.* FROM rooms r
                             WHERE r.room_type_id = :room_type_id
                               AND r.status = 'available'
+                              AND {$floorRangeSql}
                               AND NOT EXISTS (
                                   SELECT 1 FROM booking_rooms br
                                   INNER JOIN bookings b ON b.id = br.booking_id

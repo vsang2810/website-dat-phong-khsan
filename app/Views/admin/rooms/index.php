@@ -51,8 +51,8 @@ $statusLabels = [
         <select name="room_type_id"><option value="">Tất cả hạng phòng</option>
             <?php foreach ($roomTypes as $type): ?><option value="<?= (int)$type['id'] ?>" <?= $filters['room_type_id']===(string)$type['id']?'selected':'' ?>><?= $esc($type['name']) ?></option><?php endforeach; ?>
         </select>
-        <select name="floor_number"><option value="">Tất cả tầng (1–23)</option>
-            <?php for ($f = 1; $f <= 23; $f++): ?><option value="<?= $f ?>" <?= ($filters['floor_number'] ?? '') === (string)$f ? 'selected' : '' ?>>Tầng <?= $f ?></option><?php endfor; ?>
+        <select name="floor_number"><option value="">Tất cả tầng (<?= Room::MIN_FLOOR ?>–<?= Room::MAX_FLOOR ?>)</option>
+            <?php for ($f = Room::MIN_FLOOR; $f <= Room::MAX_FLOOR; $f++): ?><option value="<?= $f ?>" <?= ($filters['floor_number'] ?? '') === (string)$f ? 'selected' : '' ?>>Tầng <?= $f ?></option><?php endfor; ?>
         </select>
         <select name="status"><option value="">Mọi trạng thái quản lý</option>
             <option value="available" <?= $filters['base_status']==='available'?'selected':'' ?>>Sẵn sàng</option>
@@ -73,7 +73,12 @@ $statusLabels = [
             <tr>
                 <td><strong><?= $esc($room['room_number']) ?></strong></td>
                 <td><strong style="color: var(--ink);"><?= $esc($room['room_type_name']) ?></strong></td>
-                <td><?= $room['floor_number'] !== null ? 'Tầng '.(int)$room['floor_number'] : '—' ?></td>
+                <td>
+                    <?= $room['floor_number'] !== null ? 'Tầng '.(int)$room['floor_number'] : '—' ?>
+                    <?php if (!Room::isValidOperatingFloor($room['floor_number'] !== null ? (int)$room['floor_number'] : null)): ?>
+                        <small class="room-status-note" style="color: var(--danger);">Ngoài tầng hoạt động (<?= Room::MIN_FLOOR ?>–<?= Room::MAX_FLOOR ?>)</small>
+                    <?php endif; ?>
+                </td>
                 <td><span class="status <?= $ds[1] ?>"><?= $ds[0] ?></span>
                     <?php if ($room['display_status'] !== $room['status']): ?><small class="room-status-note">Trạng thái quản lý: <?= $esc($statusLabels[$room['status']][0]) ?></small><?php endif; ?>
                 </td>

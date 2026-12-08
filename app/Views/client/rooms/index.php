@@ -52,8 +52,8 @@
             <div class="form-group">
                 <label class="form-label" for="filterFloor">Chọn tầng</label>
                 <select name="floor" id="filterFloor" class="form-select">
-                    <option value="">Tất cả tầng (1–23)</option>
-                    <?php for ($fl = 1; $fl <= 23; $fl++): ?>
+                    <option value="">Tất cả tầng (<?= Room::MIN_FLOOR ?>–<?= Room::MAX_FLOOR ?>)</option>
+                    <?php for ($fl = Room::MIN_FLOOR; $fl <= Room::MAX_FLOOR; $fl++): ?>
                         <option value="<?= $fl ?>" <?= (($filters['floor'] ?? '') === (string)$fl) ? 'selected' : '' ?>>Tầng <?= $fl ?></option>
                     <?php endfor; ?>
                 </select>

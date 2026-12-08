@@ -3,7 +3,14 @@ declare(strict_types=1);
 
 final class Room extends Model
 {
+    public const MIN_FLOOR = 33;
+    public const MAX_FLOOR = 64;
     private const BOOKING_BLOCK_STATUSES = "('pending_payment','pending_hotel_payment','confirmed','checked_in')";
+
+    public static function isValidOperatingFloor(?int $floor): bool
+    {
+        return $floor !== null && $floor >= self::MIN_FLOOR && $floor <= self::MAX_FLOOR;
+    }
 
     public function all(array $filters): array
     {
@@ -98,6 +105,13 @@ final class Room extends Model
 
     public function save(array $data, ?int $id = null): int
     {
+        $floorNumber = $data['floor_number'] !== null ? (int)$data['floor_number'] : null;
+        if (!self::isValidOperatingFloor($floorNumber)) {
+            throw new RuntimeException(
+                'Phòng khách sạn chỉ hoạt động trong khoảng tầng ' . self::MIN_FLOOR . ' – ' . self::MAX_FLOOR . '.'
+            );
+        }
+
         $this->db->beginTransaction();
         try {
             $stmt = $this->db->prepare('SELECT id FROM room_types WHERE id=:id FOR UPDATE');
