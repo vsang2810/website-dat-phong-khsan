@@ -54,10 +54,9 @@
         <nav>
             <ul class="nav-links">
                 <li><a href="<?= BASE_URL ?>/rooms" class="nav-link <?= ($activeNav ?? '') === 'rooms' ? 'active' : '' ?>">Phòng &amp; Suites</a></li>
-                <li><a href="<?= BASE_URL ?>/booking/group" class="nav-link <?= ($activeNav ?? '') === 'group-booking' ? 'active' : '' ?>">Đặt theo đoàn</a></li>
                 <li><a href="<?= BASE_URL ?>/services" class="nav-link <?= ($activeNav ?? '') === 'services' ? 'active' : '' ?>">Dịch vụ &amp; Tiện ích</a></li>
                 <li><a href="<?= BASE_URL ?>/promotions" class="nav-link <?= ($activeNav ?? '') === 'promotions' ? 'active' : '' ?>">Ưu đãi</a></li>
-                <li><a href="<?= BASE_URL ?>/booking/lookup" class="nav-link <?= ($activeNav ?? '') === 'lookup' ? 'active' : '' ?>">Tra cứu đơn</a></li>
+                <li><a href="<?= BASE_URL ?>/booking/lookup" class="nav-link <?= ($activeNav ?? '') === 'lookup' ? 'active' : '' ?>">Tra cứu</a></li>
                 <li><a href="<?= BASE_URL ?>/about" class="nav-link <?= ($activeNav ?? '') === 'about' ? 'active' : '' ?>">Về khách sạn</a></li>
                 <li><a href="<?= BASE_URL ?>/contact" class="nav-link <?= ($activeNav ?? '') === 'contact' ? 'active' : '' ?>">Liên hệ</a></li>
             </ul>
@@ -136,7 +135,6 @@
     </div>
     <ul class="mobile-nav-links">
         <li><a href="<?= BASE_URL ?>/rooms" class="<?= ($activeNav ?? '') === 'rooms' ? 'active' : '' ?>" style="display:flex;align-items:center;gap:10px;"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg><span>Phòng &amp; Suites</span></a></li>
-        <li><a href="<?= BASE_URL ?>/booking/group" class="<?= ($activeNav ?? '') === 'group-booking' ? 'active' : '' ?>" style="display:flex;align-items:center;gap:10px;"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Đặt theo đoàn</span></a></li>
         <li><a href="<?= BASE_URL ?>/services" class="<?= ($activeNav ?? '') === 'services' ? 'active' : '' ?>" style="display:flex;align-items:center;gap:10px;"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg><span>Dịch vụ &amp; Tiện ích</span></a></li>
         <li><a href="<?= BASE_URL ?>/promotions" class="<?= ($activeNav ?? '') === 'promotions' ? 'active' : '' ?>" style="display:flex;align-items:center;gap:10px;"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg><span>Ưu đãi</span></a></li>
         <li><a href="<?= BASE_URL ?>/booking/lookup" class="<?= ($activeNav ?? '') === 'lookup' ? 'active' : '' ?>" style="display:flex;align-items:center;gap:10px;"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span>Tra cứu đơn</span></a></li>
