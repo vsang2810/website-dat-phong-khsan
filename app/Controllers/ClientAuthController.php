@@ -20,9 +20,15 @@ final class ClientAuthController extends Controller
             $this->redirect('/account');
         }
 
+        $initialTab = ($_GET['tab'] ?? '') === 'register' ? 'register' : 'login';
+        $registerOld = $_SESSION['register_old'] ?? [];
+        unset($_SESSION['register_old']);
+
         $this->view('client/auth/login', [
-            'title' => 'Đăng nhập tài khoản - LOTTE HOTEL HANOI',
+            'title' => ($initialTab === 'register' ? 'Đăng ký tài khoản' : 'Đăng nhập tài khoản') . ' - LOTTE HOTEL HANOI',
             'activeNav' => 'auth',
+            'authTab' => $initialTab,
+            'registerOld' => $registerOld,
         ], 'client');
     }
 
@@ -73,9 +79,14 @@ final class ClientAuthController extends Controller
             $this->redirect('/account');
         }
 
-        $this->view('client/auth/register', [
+        $registerOld = $_SESSION['register_old'] ?? [];
+        unset($_SESSION['register_old']);
+
+        $this->view('client/auth/login', [
             'title' => 'Đăng ký tài khoản - LOTTE HOTEL HANOI',
             'activeNav' => 'auth',
+            'authTab' => 'register',
+            'registerOld' => $registerOld,
         ], 'client');
     }
 
@@ -83,7 +94,7 @@ final class ClientAuthController extends Controller
     {
         if (!Csrf::verify($_POST['_csrf'] ?? null)) {
             $_SESSION['flash_error'] = 'Phiên làm việc không hợp lệ. Vui lòng thử lại.';
-            $this->redirect('/register');
+            $this->redirect('/login?tab=register');
         }
 
         $fullName = trim((string)($_POST['full_name'] ?? ''));
@@ -93,14 +104,23 @@ final class ClientAuthController extends Controller
         $passwordConfirm = (string)($_POST['password_confirmation'] ?? '');
         $gender = trim((string)($_POST['gender'] ?? 'other'));
 
+        $oldInput = [
+            'full_name' => $fullName,
+            'email' => $email,
+            'phone' => $phone,
+            'gender' => $gender,
+        ];
+
         if ($fullName === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 6) {
+            $_SESSION['register_old'] = $oldInput;
             $_SESSION['flash_error'] = 'Vui lòng điền họ tên, email hợp lệ và mật khẩu tối thiểu 6 ký tự.';
-            $this->redirect('/register');
+            $this->redirect('/login?tab=register');
         }
 
         if ($password !== $passwordConfirm) {
+            $_SESSION['register_old'] = $oldInput;
             $_SESSION['flash_error'] = 'Xác nhận mật khẩu không khớp.';
-            $this->redirect('/register');
+            $this->redirect('/login?tab=register');
         }
 
         try {
@@ -111,8 +131,9 @@ final class ClientAuthController extends Controller
             $_SESSION['flash_success'] = 'Đăng ký tài khoản thành công! Chào mừng quý khách đến với LOTTE HOTEL.';
             $this->redirect('/account');
         } catch (Throwable $e) {
+            $_SESSION['register_old'] = $oldInput;
             $_SESSION['flash_error'] = $e->getMessage();
-            $this->redirect('/register');
+            $this->redirect('/login?tab=register');
         }
     }
 

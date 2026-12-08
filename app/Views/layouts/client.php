@@ -108,7 +108,6 @@
                 </div>
             <?php else: ?>
                 <a href="<?= BASE_URL ?>/login" class="btn btn-outline btn-sm">Đăng nhập</a>
-                <a href="<?= BASE_URL ?>/register" class="btn btn-primary btn-sm">Đăng ký</a>
             <?php endif; ?>
 
             <a href="<?= BASE_URL ?>/rooms" class="btn btn-dark btn-sm">Đặt phòng ngay</a>
@@ -149,7 +148,6 @@
             <a href="<?= BASE_URL ?>/my-bookings" class="btn btn-outline" style="display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-bottom:10px;">Lịch sử đặt phòng</a>
         <?php else: ?>
             <a href="<?= BASE_URL ?>/login" class="btn btn-outline" style="display:block;width:100%;text-align:center;margin-bottom:10px;">Đăng nhập</a>
-            <a href="<?= BASE_URL ?>/register" class="btn btn-primary" style="display:block;width:100%;text-align:center;margin-bottom:10px;">Đăng ký</a>
         <?php endif; ?>
         <a href="<?= BASE_URL ?>/rooms" class="btn btn-dark" style="display:block;width:100%;text-align:center;">Đặt phòng ngay</a>
     </div>

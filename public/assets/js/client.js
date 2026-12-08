@@ -46,6 +46,60 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // 2.5. Unified Auth Tabs (Đăng nhập / Đăng ký)
+    const authTabsWrap = document.querySelector('.js-auth-tabs');
+    if (authTabsWrap) {
+        const tabButtons = authTabsWrap.querySelectorAll('[data-auth-tab]');
+        const switchButtons = document.querySelectorAll('[data-auth-switch]');
+        const loginPanel = document.getElementById('authPanelLogin');
+        const registerPanel = document.getElementById('authPanelRegister');
+        const cardTitle = document.getElementById('authCardTitle');
+        const cardSubtitle = document.getElementById('authCardSubtitle');
+
+        const authCopy = {
+            login: {
+                title: 'Đăng nhập tài khoản',
+                subtitle: 'Truy cập để quản lý đơn đặt phòng và danh sách phòng đã lưu.',
+                docTitle: 'Đăng nhập tài khoản - LOTTE HOTEL HANOI',
+            },
+            register: {
+                title: 'Đăng ký tài khoản',
+                subtitle: 'Tạo tài khoản để theo dõi lịch sử đặt phòng và lưu hạng phòng yêu thích.',
+                docTitle: 'Đăng ký tài khoản - LOTTE HOTEL HANOI',
+            },
+        };
+
+        function setAuthTab(targetTab, updateUrl = true) {
+            const isRegister = targetTab === 'register';
+            tabButtons.forEach(btn => {
+                const active = btn.dataset.authTab === targetTab;
+                btn.classList.toggle('active', active);
+                btn.setAttribute('aria-selected', String(active));
+            });
+
+            if (loginPanel) loginPanel.hidden = isRegister;
+            if (registerPanel) registerPanel.hidden = !isRegister;
+
+            const copy = isRegister ? authCopy.register : authCopy.login;
+            if (cardTitle) cardTitle.textContent = copy.title;
+            if (cardSubtitle) cardSubtitle.textContent = copy.subtitle;
+            document.title = copy.docTitle;
+
+            if (updateUrl && window.history && window.history.replaceState) {
+                const baseUrl = window.BASE_URL || '';
+                const nextPath = isRegister ? `${baseUrl}/login?tab=register` : `${baseUrl}/login`;
+                window.history.replaceState(null, '', nextPath);
+            }
+        }
+
+        tabButtons.forEach(btn => {
+            btn.addEventListener('click', () => setAuthTab(btn.dataset.authTab));
+        });
+        switchButtons.forEach(btn => {
+            btn.addEventListener('click', () => setAuthTab(btn.dataset.authSwitch));
+        });
+    }
+
     // 3. Wishlist Toggle AJAX
     document.querySelectorAll('.js-wishlist-btn').forEach(btn => {
         btn.addEventListener('click', async (e) => {
