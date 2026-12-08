@@ -207,35 +207,36 @@
             <!-- 3. PAYMENT STATUS & INSTRUCTIONS -->
             <div class="receipt-section-title">Tình trạng thanh toán &amp; Hướng dẫn</div>
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; background: #faf8f5; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 16px 20px; margin-bottom: 24px;">
-                <div>
+                <div style="flex: 1 1 260px; min-width: 0;">
                     <label style="font-size: 12px; color: var(--text-muted); display: block;">Hình thức &amp; Trạng thái:</label>
-                    <div style="display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; margin-top: 4px;">
+                    <div style="display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; margin-top: 4px; color: var(--dark);">
                         <?php if ($booking['payment_method'] === 'online'): ?>
                             <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-                            <span>Thanh toán trực tuyến</span>
+                            <span>Thanh toán trực tuyến (SePay)</span>
                         <?php else: ?>
                             <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/></svg>
-                            <span>Thanh toán tại quầy (Cọc 30% qua SePay · Còn lại khi Check-out)</span>
+                            <span>Thanh toán tại quầy</span>
                         <?php endif; ?>
                     </div>
+                    <?php if ($booking['payment_method'] !== 'online'): ?>
+                        <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">
+                            Cọc 30% qua SePay trong 24h · Phần còn lại thu khi Check-out
+                        </div>
+                    <?php endif; ?>
                 </div>
 
-                <div>
+                <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0;">
                     <?php if ($booking['payment_status'] === 'paid'): ?>
                         <span class="status-badge status-paid" style="font-size: 13px; padding: 6px 14px;">Đã thanh toán đủ</span>
                     <?php elseif ($booking['payment_status'] === 'partially_paid'): ?>
                         <span class="status-badge status-paid" style="font-size: 13px; padding: 6px 14px;">Đã cọc <?= number_format((float)($booking['deposit_amount'] ?? 0), 0, ',', '.') ?> ₫ · Còn <?= number_format((float)($booking['remaining_amount'] ?? 0), 0, ',', '.') ?> ₫ khi Check-out</span>
                     <?php else: ?>
-                        <div style="text-align: right;">
-                            <span class="status-badge status-pending" style="font-size: 13px; padding: 6px 14px;">
-                                Chờ cọc 30% qua SePay<?= !empty($booking['deposit_deadline']) ? (' (trước ' . date('H:i d/m', strtotime($booking['deposit_deadline'])) . ')') : '' ?>
-                            </span>
-                            <?php if (in_array($booking['booking_status'], ['pending_payment', 'pending_hotel_payment'], true)): ?>
-                                <div style="margin-top: 8px;">
-                                    <a href="<?= BASE_URL ?>/booking/pay?code=<?= urlencode($booking['booking_code']) ?>" class="btn btn-primary btn-sm">Thanh toán cọc 30% ngay</a>
-                                </div>
-                            <?php endif; ?>
-                        </div>
+                        <span class="status-badge status-pending" style="font-size: 13px; padding: 6px 14px;">
+                            Chờ cọc 30% qua SePay<?= !empty($booking['deposit_deadline']) ? (' (trước ' . date('H:i d/m', strtotime($booking['deposit_deadline'])) . ')') : '' ?>
+                        </span>
+                        <?php if (in_array($booking['booking_status'], ['pending_payment', 'pending_hotel_payment'], true)): ?>
+                            <a href="<?= BASE_URL ?>/booking/pay?code=<?= urlencode($booking['booking_code']) ?>" class="btn btn-primary btn-sm">Thanh toán cọc 30% ngay</a>
+                        <?php endif; ?>
                     <?php endif; ?>
                 </div>
             </div>
