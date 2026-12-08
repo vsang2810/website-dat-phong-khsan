@@ -47,7 +47,6 @@ final class ClientBookingController extends Controller
         $nights = max(1, (int)$diff->days);
 
         $availableCount = $this->roomTypeModel->checkAvailableRoomsCount($roomTypeId, $checkIn, $checkOut);
-        $availableFloors = $this->roomTypeModel->getAvailableFloors($roomTypeId, $checkIn, $checkOut);
         $services = $this->serviceModel->allActive();
         $promotions = $this->promotionModel->allActive();
 
@@ -66,7 +65,6 @@ final class ClientBookingController extends Controller
             'roomQuantity' => $roomQuantity,
             'nights' => $nights,
             'availableCount' => $availableCount,
-            'availableFloors' => $availableFloors,
             'services' => $services,
             'promotions' => $promotions,
             'currentUser' => $currentUser,
@@ -74,6 +72,73 @@ final class ClientBookingController extends Controller
             'sepay' => $sepay,
             'activeNav' => 'rooms',
         ], 'client');
+    }
+
+    public function group(): void
+    {
+        [$checkIn, $checkOut] = $this->resolveBookingDates(
+            (string)$this->requestValue('check_in', ''),
+            (string)$this->requestValue('check_out', '')
+        );
+        $preselectedRoomTypeId = max(0, (int)$this->requestValue('room_type_id', 0));
+        $adults = max(1, min(255, (int)$this->requestValue('adults', 6)));
+        $children = max(0, min(254, (int)$this->requestValue('children', 0)));
+
+        $inDate = new DateTimeImmutable($checkIn);
+        $outDate = new DateTimeImmutable($checkOut);
+        $nights = max(1, (int)$inDate->diff($outDate)->days);
+
+        $roomTypes = $this->roomTypeModel->getActiveList([
+            'check_in' => $checkIn,
+            'check_out' => $checkOut,
+        ]);
+        $services = $this->serviceModel->allActive();
+        $promotions = $this->promotionModel->allActive();
+        $currentUser = Auth::user();
+        $loyaltyTier = $currentUser ? (new Customer())->getLoyaltyTier((int)$currentUser['id']) : null;
+        $sepay = require BASE_PATH . '/config/sepay.php';
+
+        $this->view('client/booking/group', [
+            'title' => 'Đặt phòng theo đoàn số lượng lớn - LOTTE HOTEL HANOI',
+            'roomTypes' => $roomTypes,
+            'preselectedRoomTypeId' => $preselectedRoomTypeId,
+            'checkIn' => $checkIn,
+            'checkOut' => $checkOut,
+            'adults' => $adults,
+            'children' => $children,
+            'nights' => $nights,
+            'services' => $services,
+            'promotions' => $promotions,
+            'currentUser' => $currentUser,
+            'loyaltyTier' => $loyaltyTier,
+            'sepay' => $sepay,
+            'activeNav' => 'group-booking',
+        ], 'client');
+    }
+
+    public function groupAvailability(): void
+    {
+        $checkIn = trim((string)($_GET['check_in'] ?? ''));
+        $checkOut = trim((string)($_GET['check_out'] ?? ''));
+
+        if (!$this->isValidDate($checkIn) || !$this->isValidDate($checkOut)
+            || $checkIn < date('Y-m-d') || $checkOut <= $checkIn) {
+            $this->json(['success' => false, 'message' => 'Ngày nhận và ngày trả phòng không hợp lệ.'], 400);
+        }
+
+        $roomTypes = $this->roomTypeModel->getActiveList([
+            'check_in' => $checkIn,
+            'check_out' => $checkOut,
+        ]);
+        $availableByType = [];
+        foreach ($roomTypes as $rt) {
+            $availableByType[(string)$rt['id']] = (int)($rt['available_count'] ?? 0);
+        }
+
+        $this->json([
+            'success' => true,
+            'available_by_type' => $availableByType,
+        ]);
     }
 
     public function store(): void
@@ -85,9 +150,103 @@ final class ClientBookingController extends Controller
 
         $roomTypeId = (int)($_POST['room_type_id'] ?? 0);
         $roomQuantity = max(1, min(5, (int)($_POST['room_quantity'] ?? 1)));
-        $ratePlan = ($_POST['rate_plan'] ?? 'flexible') === 'non_refundable' ? 'non_refundable' : 'flexible';
         $checkIn = trim((string)($_POST['check_in'] ?? ''));
         $checkOut = trim((string)($_POST['check_out'] ?? ''));
+
+        if ($roomTypeId <= 0 || empty($checkIn) || empty($checkOut)) {
+            $_SESSION['flash_error'] = 'Thông tin thời gian hoặc loại phòng không hợp lệ.';
+            $this->redirect('/rooms');
+        }
+
+        $backUrl = '/booking?room_type_id=' . $roomTypeId . '&check_in=' . urlencode($checkIn) . '&check_out=' . urlencode($checkOut);
+        $payload = $this->validateCommonBookingPost($checkIn, $checkOut, 20, $backUrl, [
+            $roomQuantity > 1 ? ('Số lượng: ' . $roomQuantity . ' phòng') : '',
+        ]);
+        $payload['room_type_id'] = $roomTypeId;
+        $payload['room_quantity'] = $roomQuantity;
+
+        try {
+            $result = $this->bookingModel->createCustomerBooking($payload);
+            $this->redirectAfterBookingCreated($result, $payload['payment_method']);
+        } catch (Throwable $e) {
+            $_SESSION['flash_error'] = $e->getMessage();
+            $this->redirect($backUrl);
+        }
+    }
+
+    public function storeGroup(): void
+    {
+        if (!Csrf::verify($_POST['_csrf'] ?? null)) {
+            $_SESSION['flash_error'] = 'Phiên làm việc đã hết hạn. Vui lòng thử lại.';
+            $this->redirect('/booking/group');
+        }
+
+        $checkIn = trim((string)($_POST['check_in'] ?? ''));
+        $checkOut = trim((string)($_POST['check_out'] ?? ''));
+        $groupName = trim((string)($_POST['group_name'] ?? ''));
+        $rawQuantities = is_array($_POST['room_quantities'] ?? null) ? $_POST['room_quantities'] : [];
+        $roomQuantities = [];
+        $totalRooms = 0;
+
+        foreach ($rawQuantities as $rtId => $qty) {
+            $id = (int)$rtId;
+            $count = (int)$qty;
+            if ($id > 0 && $count > 0) {
+                $roomQuantities[$id] = $count;
+                $totalRooms += $count;
+            }
+        }
+
+        $backUrl = '/booking/group?check_in=' . urlencode($checkIn) . '&check_out=' . urlencode($checkOut);
+        if (empty($checkIn) || empty($checkOut) || $totalRooms < 1) {
+            $_SESSION['flash_error'] = 'Vui lòng chọn ngày lưu trú và ít nhất 1 phòng cho đơn đặt phòng đoàn.';
+            $this->redirect($backUrl);
+        }
+
+        $extraNotes = ['Đặt phòng đoàn (' . $totalRooms . ' phòng)'];
+        if ($groupName !== '') {
+            $extraNotes[] = 'Đoàn / Công ty: ' . $groupName;
+        }
+
+        $payload = $this->validateCommonBookingPost($checkIn, $checkOut, 255, $backUrl, $extraNotes);
+        $payload['room_quantities'] = $roomQuantities;
+
+        try {
+            $result = $this->bookingModel->createGroupBooking($payload);
+            $this->redirectAfterBookingCreated($result, $payload['payment_method']);
+        } catch (Throwable $e) {
+            $_SESSION['flash_error'] = $e->getMessage();
+            $this->redirect($backUrl);
+        }
+    }
+
+    private function resolveBookingDates(string $rawIn, string $rawOut): array
+    {
+        $checkIn = trim($rawIn) !== '' ? trim($rawIn) : date('Y-m-d', strtotime('+1 day'));
+        $checkOut = trim($rawOut) !== '' ? trim($rawOut) : date('Y-m-d', strtotime('+2 days'));
+        if (!$this->isValidDate($checkIn) || $checkIn < date('Y-m-d')) {
+            $checkIn = date('Y-m-d', strtotime('+1 day'));
+        }
+        if (!$this->isValidDate($checkOut) || $checkOut <= $checkIn) {
+            $checkOut = date('Y-m-d', strtotime($checkIn . ' +1 day'));
+        }
+        return [$checkIn, $checkOut];
+    }
+
+    private function validateCommonBookingPost(
+        string $checkIn,
+        string $checkOut,
+        int $maxGuestsLimit,
+        string $backUrl,
+        array $prefixMetaNotes = []
+    ): array {
+        if (!$this->isValidDate($checkIn) || !$this->isValidDate($checkOut)
+            || $checkIn < date('Y-m-d') || strtotime($checkOut) <= strtotime($checkIn)) {
+            $_SESSION['flash_error'] = 'Ngày trả phòng phải sau ngày nhận phòng ít nhất 1 đêm và không ở quá khứ.';
+            $this->redirect($backUrl);
+        }
+
+        $ratePlan = ($_POST['rate_plan'] ?? 'flexible') === 'non_refundable' ? 'non_refundable' : 'flexible';
         $totalAdults = max(1, (int)($_POST['total_adults'] ?? 1));
         $totalChildren = max(0, (int)($_POST['total_children'] ?? 0));
         $totalGuests = $totalAdults + $totalChildren;
@@ -99,23 +258,25 @@ final class ClientBookingController extends Controller
         $guestPhone = trim((string)($_POST['guest_phone'] ?? ''));
         $checkInTime = trim((string)($_POST['check_in_time'] ?? ''));
         $checkOutTime = trim((string)($_POST['check_out_time'] ?? ''));
-        $preferredFloor = trim((string)($_POST['preferred_floor'] ?? ''));
         $specialRequest = trim((string)($_POST['special_request'] ?? ''));
-        $metaNotes = [];
+
+        if ($totalAdults < 1 || $totalChildren < 0 || $totalGuests > $maxGuestsLimit) {
+            $_SESSION['flash_error'] = 'Số lượng người lớn và trẻ em không hợp lệ (tối đa ' . $maxGuestsLimit . ' khách).';
+            $this->redirect($backUrl);
+        }
+
+        if (mb_strlen($guestName) < 2 || mb_strlen($guestName) > 150
+            || !filter_var($guestEmail, FILTER_VALIDATE_EMAIL)
+            || mb_strlen($guestEmail) > 150
+            || !preg_match('/^[0-9+\s().-]{8,20}$/', $guestPhone)) {
+            $_SESSION['flash_error'] = 'Vui lòng nhập họ tên, email và số điện thoại hợp lệ.';
+            $this->redirect($backUrl);
+        }
+
+        $metaNotes = array_values(array_filter($prefixMetaNotes, static fn(string $n): bool => $n !== ''));
         if ($checkInTime !== '' || $checkOutTime !== '') {
             $metaNotes[] = 'Check-in dự kiến: ' . ($checkInTime !== '' ? $checkInTime : '14:00')
                 . ' | Check-out dự kiến: ' . ($checkOutTime !== '' ? $checkOutTime : '12:00');
-        }
-        if ($preferredFloor !== '' && (!ctype_digit($preferredFloor) || !Room::isValidOperatingFloor((int)$preferredFloor))) {
-            $_SESSION['flash_error'] = 'Tầng ưu tiên phải nằm trong khoảng từ tầng ' . Room::MIN_FLOOR . ' đến tầng ' . Room::MAX_FLOOR . '.';
-            $this->redirect('/booking?room_type_id=' . $roomTypeId . '&check_in=' . urlencode($checkIn) . '&check_out=' . urlencode($checkOut));
-        }
-
-        if ($preferredFloor !== '' && ctype_digit($preferredFloor)) {
-            $metaNotes[] = 'Tầng ưu tiên: Tầng ' . (int)$preferredFloor;
-        }
-        if ($roomQuantity > 1) {
-            $metaNotes[] = 'Số lượng: ' . $roomQuantity . ' phòng';
         }
         $metaNotes[] = $ratePlan === 'non_refundable'
             ? 'Gói không hoàn hủy (-5%)'
@@ -126,80 +287,44 @@ final class ClientBookingController extends Controller
                 ? ($scheduleNote . "\n" . $specialRequest)
                 : $scheduleNote;
         }
-        $paymentMethod = trim((string)($_POST['payment_method'] ?? 'pay_at_hotel'));
-        $onlinePayMode = ($_POST['online_pay_mode'] ?? 'deposit') === 'full' ? 'full' : 'deposit';
-        $promotionCode = trim((string)($_POST['promotion_code'] ?? ''));
 
-        // Validate
-        if ($roomTypeId <= 0 || empty($checkIn) || empty($checkOut)) {
-            $_SESSION['flash_error'] = 'Thông tin thời gian hoặc loại phòng không hợp lệ.';
-            $this->redirect('/rooms');
-        }
-
-        if (strtotime($checkOut) <= strtotime($checkIn)) {
-            $_SESSION['flash_error'] = 'Ngày trả phòng phải sau ngày nhận phòng ít nhất 1 đêm.';
-            $this->redirect('/booking?room_type_id=' . $roomTypeId . '&check_in=' . urlencode($checkIn) . '&check_out=' . urlencode($checkOut));
-        }
-
-        if ($totalAdults < 1 || $totalChildren < 0 || $totalGuests > 20) {
-            $_SESSION['flash_error'] = 'Số lượng người lớn và trẻ em không hợp lệ.';
-            $this->redirect('/booking?room_type_id=' . $roomTypeId . '&check_in=' . urlencode($checkIn) . '&check_out=' . urlencode($checkOut));
-        }
-
-        if (mb_strlen($guestName) < 2 || mb_strlen($guestName) > 150
-            || !filter_var($guestEmail, FILTER_VALIDATE_EMAIL)
-            || mb_strlen($guestEmail) > 150
-            || !preg_match('/^[0-9+\s().-]{8,20}$/', $guestPhone)) {
-            $_SESSION['flash_error'] = 'Vui lòng nhập họ tên, email và số điện thoại hợp lệ.';
-            $this->redirect('/booking?room_type_id=' . $roomTypeId . '&check_in=' . urlencode($checkIn) . '&check_out=' . urlencode($checkOut));
-        }
-
-        // Parse services selected
         $services = [];
         if (!empty($_POST['services']) && is_array($_POST['services'])) {
             foreach ($_POST['services'] as $srvId => $val) {
                 if ($val) {
-                    $qty = max(1, (int)($_POST['service_qty'][$srvId] ?? 1));
-                    $services[(int)$srvId] = $qty;
+                    $services[(int)$srvId] = max(1, (int)($_POST['service_qty'][$srvId] ?? 1));
                 }
             }
         }
 
-        $userId = Auth::id();
+        return [
+            'rate_plan' => $ratePlan,
+            'check_in' => $checkIn,
+            'check_out' => $checkOut,
+            'total_guests' => $totalGuests,
+            'total_adults' => $totalAdults,
+            'total_children' => $totalChildren,
+            'children_ages' => $childrenAges,
+            'guest_name' => $guestName,
+            'guest_email' => $guestEmail,
+            'guest_phone' => $guestPhone,
+            'special_request' => $specialRequest,
+            'payment_method' => trim((string)($_POST['payment_method'] ?? 'pay_at_hotel')),
+            'online_pay_mode' => ($_POST['online_pay_mode'] ?? 'deposit') === 'full' ? 'full' : 'deposit',
+            'promotion_code' => trim((string)($_POST['promotion_code'] ?? '')),
+            'services' => $services,
+            'user_id' => Auth::id(),
+        ];
+    }
 
-        try {
-            $result = $this->bookingModel->createCustomerBooking([
-                'room_type_id' => $roomTypeId,
-                'room_quantity' => $roomQuantity,
-                'rate_plan' => $ratePlan,
-                'check_in' => $checkIn,
-                'check_out' => $checkOut,
-                'total_guests' => $totalGuests,
-                'total_adults' => $totalAdults,
-                'total_children' => $totalChildren,
-                'children_ages' => $childrenAges,
-                'guest_name' => $guestName,
-                'guest_email' => $guestEmail,
-                'guest_phone' => $guestPhone,
-                'special_request' => $specialRequest,
-                'payment_method' => $paymentMethod,
-                'online_pay_mode' => $onlinePayMode,
-                'preferred_floor' => $preferredFloor,
-                'promotion_code' => $promotionCode,
-                'services' => $services,
-                'user_id' => $userId,
-            ]);
-
-            if ($paymentMethod === 'online') {
-                $this->redirect('/booking/pay?code=' . urlencode($result['booking_code']));
-            }
-
-            $_SESSION['flash_success'] = 'Đặt phòng thành công. Mã đơn của bạn là: ' . $result['booking_code'];
-            $this->redirect('/booking/success?code=' . urlencode($result['booking_code']));
-        } catch (Throwable $e) {
-            $_SESSION['flash_error'] = $e->getMessage();
-            $this->redirect('/booking?room_type_id=' . $roomTypeId . '&check_in=' . urlencode($checkIn) . '&check_out=' . urlencode($checkOut));
+    private function redirectAfterBookingCreated(array $result, string $paymentMethod): never
+    {
+        if ($paymentMethod === 'online') {
+            $this->redirect('/booking/pay?code=' . urlencode($result['booking_code']));
         }
+
+        $_SESSION['flash_success'] = 'Đặt phòng thành công. Mã đơn của bạn là: ' . $result['booking_code'];
+        $this->redirect('/booking/success?code=' . urlencode($result['booking_code']));
     }
 
     public function pay(): void

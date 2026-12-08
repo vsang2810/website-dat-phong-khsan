@@ -20,6 +20,9 @@ $router->post('/api/wishlist-toggle', [ClientRoomController::class, 'toggleWishl
 // Booking Flow & Lookup
 $router->get('/booking', [ClientBookingController::class, 'index']);
 $router->post('/booking', [ClientBookingController::class, 'index']);
+$router->get('/booking/group', [ClientBookingController::class, 'group']);
+$router->post('/booking/group', [ClientBookingController::class, 'group']);
+$router->post('/booking/group/checkout', [ClientBookingController::class, 'storeGroup']);
 $router->post('/booking/checkout', [ClientBookingController::class, 'store']);
 $router->get('/booking/pay', [ClientBookingController::class, 'pay']);
 $router->post('/booking/upload-proof', [ClientBookingController::class, 'uploadProof']);
@@ -30,6 +33,7 @@ $router->post('/booking/lookup', [ClientBookingController::class, 'lookup']);
 $router->post('/booking/cancel', [ClientBookingController::class, 'cancel']);
 $router->post('/booking/extend', [ClientBookingController::class, 'extend']);
 $router->post('/api/check-promotion', [ClientBookingController::class, 'checkPromotion']);
+$router->get('/api/group-availability', [ClientBookingController::class, 'groupAvailability']);
 $router->get('/api/payment-status', [ClientBookingController::class, 'paymentStatus']);
 $router->post('/api/sepay/webhook', [ClientBookingController::class, 'sepayWebhook']);
 

@@ -179,6 +179,11 @@ document.addEventListener('DOMContentLoaded', () => {
         initBookingCalculator();
     }
 
+    const groupBookingForm = document.getElementById('groupBookingForm');
+    if (groupBookingForm) {
+        initGroupBookingCalculator();
+    }
+
     // 5. Print Booking Receipt
     const printBtn = document.getElementById('printReceiptBtn');
     if (printBtn) {
@@ -367,6 +372,16 @@ function initBookingCalculator() {
             const t = checkOutTimeInput ? checkOutTimeInput.value : '12:00';
             summaryCheckOutEl.textContent = `${formatDateVi(checkOutInput.value)} · ${t}`;
         }
+        const groupBookMoreLink = document.getElementById('groupBookMoreLink');
+        if (groupBookMoreLink && checkInInput && checkOutInput) {
+            const rtId = groupBookMoreLink.dataset.roomTypeId || '';
+            const params = new URLSearchParams({
+                room_type_id: rtId,
+                check_in: checkInInput.value,
+                check_out: checkOutInput.value,
+            });
+            groupBookMoreLink.href = `${window.BASE_URL || ''}/booking/group?${params.toString()}`;
+        }
     }
 
     async function refreshBookingAvailability() {
@@ -379,22 +394,6 @@ function initBookingCalculator() {
             const res = await fetch(url, { cache: 'no-store' });
             const data = await res.json();
             const avail = Number(data.available_count ?? data.available ?? 0);
-
-            const floorSelect = document.getElementById('bookingFloor');
-            if (floorSelect && Array.isArray(data.floors)) {
-                const prevVal = floorSelect.value;
-                const floorMap = new Map();
-                data.floors.forEach(fl => floorMap.set(Number(fl.floor_number), Number(fl.available_count)));
-                floorSelect.innerHTML = '<option value="">Bất kỳ tầng nào (Khách sạn sắp xếp phòng phù hợp nhất)</option>';
-                for (let f = 33; f <= 64; f += 1) {
-                    const opt = document.createElement('option');
-                    opt.value = String(f);
-                    const cnt = floorMap.get(f);
-                    opt.textContent = cnt ? `Tầng ${f} (Còn ${cnt} phòng trống)` : `Tầng ${f}`;
-                    if (opt.value === prevVal) opt.selected = true;
-                    floorSelect.appendChild(opt);
-                }
-            }
 
             if (avail > 0) {
                 if (roomQtyInput) {
@@ -697,6 +696,411 @@ function initBookingCalculator() {
         });
     }
 
+    recalculate();
+}
+
+// ─── Group Booking Calculator ─────────────────────────────────────────────────
+function initGroupBookingCalculator() {
+    const checkInInput      = document.getElementById('groupCheckIn');
+    const checkOutInput     = document.getElementById('groupCheckOut');
+    const checkInTimeInput  = document.getElementById('groupCheckInTime');
+    const checkOutTimeInput = document.getElementById('groupCheckOutTime');
+    const adultsInput       = document.getElementById('groupAdults');
+    const childrenInput     = document.getElementById('groupChildren');
+    const childrenAges      = document.getElementById('groupChildrenAges');
+    const ratePlanInput     = document.getElementById('groupRatePlan');
+    const capacityHint      = document.getElementById('groupCapacityHint');
+
+    const summaryRoomsList  = document.getElementById('groupSummaryRoomsList');
+    const summaryCheckIn    = document.getElementById('groupSummaryCheckIn');
+    const summaryCheckOut   = document.getElementById('groupSummaryCheckOut');
+    const nightsEl          = document.getElementById('groupCalcNights');
+    const totalRoomsEl      = document.getElementById('groupSummaryTotalRooms');
+    const capacityEl        = document.getElementById('groupSummaryCapacity');
+    const loyaltyRow        = document.getElementById('groupLoyaltyRow');
+    const roomSubtotalEl    = document.getElementById('groupCalcRoomSubtotal');
+    const includedTaxEl     = document.getElementById('groupCalcIncludedTax');
+    const serviceSubtotalEl = document.getElementById('groupCalcServiceSubtotal');
+    const discountEl        = document.getElementById('groupCalcDiscount');
+    const grandTotalEl      = document.getElementById('groupCalcGrandTotal');
+    const depositLabelEl    = document.getElementById('groupCalcDepositLabel');
+    const depositEl         = document.getElementById('groupCalcDeposit');
+    const remainingEl       = document.getElementById('groupCalcRemaining');
+    const submitBtn         = document.getElementById('groupBookingSubmitBtn');
+
+    const applyVoucherBtn   = document.getElementById('applyGroupVoucherBtn');
+    const voucherInput      = document.getElementById('groupVoucherInput');
+    const voucherMsg        = document.getElementById('groupVoucherMessage');
+
+    let appliedDiscount = 0;
+
+    function formatDateVi(isoDate) {
+        if (!isoDate || !isoDate.includes('-')) return isoDate || '';
+        const [y, m, d] = isoDate.split('-');
+        return `${d}/${m}/${y}`;
+    }
+
+    function updateScheduleText() {
+        if (summaryCheckIn && checkInInput) {
+            const t = checkInTimeInput ? checkInTimeInput.value : '14:00';
+            summaryCheckIn.textContent = `${formatDateVi(checkInInput.value)} · ${t}`;
+        }
+        if (summaryCheckOut && checkOutInput) {
+            const t = checkOutTimeInput ? checkOutTimeInput.value : '12:00';
+            summaryCheckOut.textContent = `${formatDateVi(checkOutInput.value)} · ${t}`;
+        }
+    }
+
+    function renderChildrenAges() {
+        if (!childrenAges || !childrenInput) return;
+        const count = Math.max(0, Math.min(254, parseInt(childrenInput.value || '0', 10) || 0));
+        childrenAges.innerHTML = '';
+        for (let i = 0; i < count; i += 1) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'form-group';
+            wrapper.innerHTML = `<label class="form-label" for="groupChildAge${i}">Tuổi trẻ em ${i + 1}</label><input class="form-control" id="groupChildAge${i}" name="children_ages[]" type="number" min="0" max="11" required placeholder="0–11">`;
+            childrenAges.appendChild(wrapper);
+        }
+        recalculate();
+    }
+
+    async function refreshGroupAvailability() {
+        if (!checkInInput || !checkOutInput || !checkInInput.value || !checkOutInput.value) return;
+        try {
+            const url = `${window.BASE_URL || ''}/api/group-availability?check_in=${encodeURIComponent(checkInInput.value)}&check_out=${encodeURIComponent(checkOutInput.value)}`;
+            const res = await fetch(url, { cache: 'no-store' });
+            const data = await res.json();
+            if (!data.success || !data.available_by_type) return;
+
+            document.querySelectorAll('.group-room-row').forEach(row => {
+                const rtId = row.dataset.roomTypeId;
+                const avail = Number(data.available_by_type[rtId] ?? 0);
+                row.dataset.available = String(avail);
+
+                const badge = row.querySelector('.js-group-avail-badge');
+                if (badge) {
+                    badge.className = `status-badge js-group-avail-badge ${avail > 0 ? 'status-confirmed' : 'status-cancelled'}`;
+                    badge.textContent = avail > 0 ? `Còn ${avail} phòng trống` : 'Hết phòng';
+                }
+
+                const qtyInput = row.querySelector('.js-group-room-qty');
+                const minusBtn = row.querySelector('.js-group-qty-minus');
+                const plusBtn  = row.querySelector('.js-group-qty-plus');
+                if (qtyInput) {
+                    qtyInput.max = String(avail);
+                    const cur = parseInt(qtyInput.value || '0', 10) || 0;
+                    if (cur > avail) qtyInput.value = String(avail);
+                    qtyInput.disabled = avail <= 0;
+                }
+                if (minusBtn) minusBtn.disabled = avail <= 0;
+                if (plusBtn) plusBtn.disabled = avail <= 0;
+            });
+
+            recalculate();
+        } catch (err) {
+            // Keep existing counts if network fails
+        }
+    }
+
+    function clearVoucher(message = '') {
+        appliedDiscount = 0;
+        if (voucherMsg && message) {
+            voucherMsg.className = 'voucher-msg-error';
+            voucherMsg.textContent = message;
+        }
+    }
+
+    function recalculate() {
+        let nights = 1;
+        if (checkInInput && checkOutInput && checkInInput.value && checkOutInput.value) {
+            const inD = new Date(checkInInput.value);
+            const outD = new Date(checkOutInput.value);
+            if (outD > inD) {
+                nights = Math.max(1, Math.ceil((outD - inD) / (1000 * 60 * 60 * 24)));
+            }
+        }
+        if (nightsEl) nightsEl.textContent = String(nights);
+
+        let totalRooms = 0;
+        let totalCapacity = 0;
+        let roomSubtotal = 0;
+        const selectedLines = [];
+
+        document.querySelectorAll('.group-room-row').forEach(row => {
+            const qtyInput = row.querySelector('.js-group-room-qty');
+            const maxAvail = parseInt(row.dataset.available || '0', 10) || 0;
+            let qty = Math.max(0, parseInt(qtyInput ? qtyInput.value : '0', 10) || 0);
+            if (qty > maxAvail) {
+                qty = maxAvail;
+                if (qtyInput) qtyInput.value = String(qty);
+            }
+
+            row.classList.toggle('is-highlighted', qty > 0);
+            if (qty > 0) {
+                const name = row.dataset.name || 'Phòng';
+                const price = parseFloat(row.dataset.price || '0') || 0;
+                const maxPerRoom = parseInt(row.dataset.maxGuests || '2', 10) || 2;
+                const lineTotal = price * qty * nights;
+                totalRooms += qty;
+                totalCapacity += maxPerRoom * qty;
+                roomSubtotal += lineTotal;
+                selectedLines.push({ name, qty, lineTotal });
+            }
+        });
+
+        if (summaryRoomsList) {
+            if (selectedLines.length === 0) {
+                summaryRoomsList.innerHTML = '<span style="color: var(--text-muted);">Chưa chọn phòng nào.</span>';
+            } else {
+                summaryRoomsList.innerHTML = '';
+                selectedLines.forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = 'group-summary-item tabular-nums';
+                    div.innerHTML = `<span><strong>${item.qty}×</strong> ${item.name}</span><strong>${formatCurrency(item.lineTotal)}</strong>`;
+                    summaryRoomsList.appendChild(div);
+                });
+            }
+        }
+
+        if (totalRoomsEl) totalRoomsEl.textContent = String(totalRooms);
+        if (capacityEl) capacityEl.textContent = `${totalCapacity} khách`;
+        if (roomSubtotalEl) roomSubtotalEl.textContent = formatCurrency(roomSubtotal);
+        if (includedTaxEl) includedTaxEl.textContent = formatCurrency(Math.round(roomSubtotal * (0.13 / 1.13)));
+
+        const totalAdults = Math.max(1, parseInt(adultsInput?.value || '1', 10) || 1);
+        const totalChildren = Math.max(0, parseInt(childrenInput?.value || '0', 10) || 0);
+        const totalGuests = totalAdults + totalChildren;
+
+        const isNonRefundable = ratePlanInput && ratePlanInput.value === 'non_refundable';
+        const ratePlanDiscount = isNonRefundable ? Math.round(roomSubtotal * 0.05) : 0;
+        const loyaltyRate = parseFloat(loyaltyRow ? (loyaltyRow.dataset.loyaltyRate || '0') : '0') || 0;
+        const loyaltyDiscount = loyaltyRate > 0 ? Math.round(roomSubtotal * (loyaltyRate / 100)) : 0;
+        const totalDiscount = Math.min(roomSubtotal, appliedDiscount + ratePlanDiscount + loyaltyDiscount);
+        if (discountEl) discountEl.textContent = totalDiscount > 0 ? ('-' + formatCurrency(totalDiscount)) : formatCurrency(0);
+
+        let servicesTotal = 0;
+        document.querySelectorAll('.js-group-service-check:checked').forEach(cb => {
+            const price = parseFloat(cb.dataset.price || '0') || 0;
+            const qtyEl = document.getElementById(`grp_service_qty_${cb.value}`);
+            const qty = Math.max(1, parseInt(qtyEl ? qtyEl.value : '1', 10) || 1);
+            servicesTotal += price * qty;
+        });
+        if (serviceSubtotalEl) serviceSubtotalEl.textContent = formatCurrency(servicesTotal);
+
+        const grandTotal = Math.max(0, roomSubtotal - totalDiscount + servicesTotal);
+        if (grandTotalEl) grandTotalEl.textContent = formatCurrency(grandTotal);
+
+        const selectedMethod = document.querySelector('#groupBookingForm input[name="payment_method"]:checked')?.value || 'online';
+        const onlinePayMode = document.querySelector('#groupBookingForm input[name="online_pay_mode"]:checked')?.value || 'deposit';
+        const isFullOnline = selectedMethod === 'online' && onlinePayMode === 'full';
+        const deposit = selectedMethod === 'online' ? (isFullOnline ? grandTotal : Math.round(grandTotal * 0.30)) : 0;
+
+        if (depositLabelEl) depositLabelEl.textContent = isFullOnline ? 'Thanh toán online (100%):' : 'Tiền cọc online (30%):';
+        if (depositEl) depositEl.textContent = formatCurrency(deposit);
+        if (remainingEl) remainingEl.textContent = formatCurrency(grandTotal - deposit);
+
+        const sepayBox = document.getElementById('groupSepayInlinePreview');
+        const sepayQr  = document.getElementById('groupSepayPreviewQr');
+        const sepayDep = document.getElementById('groupSepayPreviewDeposit');
+        const sepayPct = document.getElementById('groupSepayModePct');
+        if (sepayBox) sepayBox.style.display = selectedMethod === 'online' ? 'flex' : 'none';
+        if (sepayPct) sepayPct.textContent = isFullOnline ? '100%' : '30%';
+        if (sepayDep) sepayDep.textContent = formatCurrency(deposit);
+        if (sepayQr && selectedMethod === 'online') {
+            const params = new URLSearchParams({
+                bank: sepayQr.dataset.bank || 'TPBank',
+                acc: sepayQr.dataset.acc || '38386230507',
+                template: 'compact',
+                amount: String(deposit),
+                showinfo: 'true',
+                fullacc: 'true',
+                holder: sepayQr.dataset.holder || 'TRAN HUY PHUC',
+                store: sepayQr.dataset.store || 'LOTTE HOTEL HANOI',
+            });
+            const nextSrc = `${sepayQr.dataset.baseUrl || 'https://vietqr.app/img'}?${params.toString()}`;
+            if (sepayQr.dataset.lastSrc !== nextSrc) {
+                sepayQr.dataset.lastSrc = nextSrc;
+                sepayQr.src = nextSrc;
+            }
+        }
+
+        const hasRooms = totalRooms > 0;
+        const capacityOk = totalGuests <= totalCapacity;
+        const guestsWithinLimit = totalGuests <= 255;
+
+        if (capacityHint) {
+            if (!hasRooms) {
+                capacityHint.style.background = 'var(--primary-soft)';
+                capacityHint.style.borderColor = 'var(--border)';
+                capacityHint.style.color = 'var(--dark)';
+                capacityHint.textContent = `Đoàn hiện có ${totalGuests} khách. Vui lòng chọn số lượng phòng ở mục 2 với tổng sức chứa tối thiểu ${totalGuests} khách.`;
+            } else if (!guestsWithinLimit) {
+                capacityHint.style.background = 'var(--danger-bg)';
+                capacityHint.style.borderColor = '#fecaca';
+                capacityHint.style.color = 'var(--danger)';
+                capacityHint.textContent = 'Tổng số khách một đơn trực tuyến tối đa 255 khách. Với đoàn lớn hơn, vui lòng liên hệ trực tiếp bộ phận Khách đoàn.';
+            } else if (!capacityOk) {
+                capacityHint.style.background = 'var(--danger-bg)';
+                capacityHint.style.borderColor = '#fecaca';
+                capacityHint.style.color = 'var(--danger)';
+                capacityHint.textContent = `Số phòng đã chọn (${totalRooms} phòng) chứa tối đa ${totalCapacity} khách, chưa đủ cho ${totalGuests} khách. Vui lòng chọn thêm phòng.`;
+            } else {
+                capacityHint.style.background = 'var(--success-bg)';
+                capacityHint.style.borderColor = '#bbf7d0';
+                capacityHint.style.color = 'var(--success)';
+                capacityHint.textContent = `Đã chọn ${totalRooms} phòng (sức chứa tối đa ${totalCapacity} khách) — phù hợp cho đoàn ${totalGuests} khách.`;
+            }
+        }
+
+        if (submitBtn) {
+            const canSubmit = hasRooms && capacityOk && guestsWithinLimit;
+            submitBtn.disabled = !canSubmit;
+            if (!hasRooms) {
+                submitBtn.textContent = 'Chọn phòng để đặt đoàn';
+            } else if (!capacityOk || !guestsWithinLimit) {
+                submitBtn.textContent = 'Vui lòng chọn thêm phòng';
+            } else {
+                submitBtn.textContent = `Xác nhận đặt ${totalRooms} phòng cho đoàn`;
+            }
+        }
+    }
+
+    document.querySelectorAll('.group-room-row').forEach(row => {
+        const qtyInput = row.querySelector('.js-group-room-qty');
+        const minusBtn = row.querySelector('.js-group-qty-minus');
+        const plusBtn  = row.querySelector('.js-group-qty-plus');
+
+        minusBtn?.addEventListener('click', () => {
+            if (!qtyInput) return;
+            const cur = parseInt(qtyInput.value || '0', 10) || 0;
+            qtyInput.value = String(Math.max(0, cur - 1));
+            recalculate();
+        });
+        plusBtn?.addEventListener('click', () => {
+            if (!qtyInput) return;
+            const max = parseInt(row.dataset.available || '0', 10) || 0;
+            const cur = parseInt(qtyInput.value || '0', 10) || 0;
+            qtyInput.value = String(Math.min(max, cur + 1));
+            recalculate();
+        });
+        qtyInput?.addEventListener('input', recalculate);
+    });
+
+    if (checkInInput && checkOutInput) {
+        checkInInput.addEventListener('change', () => {
+            if (checkInInput.value >= checkOutInput.value) {
+                const next = new Date(checkInInput.value);
+                next.setDate(next.getDate() + 1);
+                checkOutInput.value = next.toISOString().split('T')[0];
+                checkOutInput.min   = next.toISOString().split('T')[0];
+            } else if (checkInInput.value) {
+                const next = new Date(checkInInput.value);
+                next.setDate(next.getDate() + 1);
+                checkOutInput.min = next.toISOString().split('T')[0];
+            }
+            clearVoucher('Ngày lưu trú đã thay đổi. Vui lòng áp dụng lại mã ưu đãi.');
+            updateScheduleText();
+            refreshGroupAvailability();
+        });
+        checkOutInput.addEventListener('change', () => {
+            clearVoucher('Ngày lưu trú đã thay đổi. Vui lòng áp dụng lại mã ưu đãi.');
+            updateScheduleText();
+            refreshGroupAvailability();
+        });
+    }
+
+    checkInTimeInput?.addEventListener('change', updateScheduleText);
+    checkOutTimeInput?.addEventListener('change', updateScheduleText);
+    adultsInput?.addEventListener('input', recalculate);
+    childrenInput?.addEventListener('input', renderChildrenAges);
+    ratePlanInput?.addEventListener('change', recalculate);
+
+    document.querySelectorAll('.js-group-service-check').forEach(cb => {
+        cb.addEventListener('change', () => {
+            const card = cb.closest('.service-check-item');
+            if (card) card.classList.toggle('selected', cb.checked);
+            const wrap = document.getElementById(`grp_qty_wrap_${cb.value}`);
+            if (wrap) wrap.style.display = cb.checked ? 'flex' : 'none';
+            recalculate();
+        });
+    });
+    document.querySelectorAll('.js-group-service-qty').forEach(el => el.addEventListener('input', recalculate));
+
+    document.querySelectorAll('#groupBookingForm input[name="payment_method"]').forEach(radio => {
+        radio.addEventListener('change', () => {
+            document.querySelectorAll('#groupBookingForm .payment-radio-card').forEach(c => c.classList.remove('active'));
+            radio.closest('.payment-radio-card')?.classList.add('active');
+            recalculate();
+        });
+    });
+    document.querySelectorAll('#groupBookingForm input[name="online_pay_mode"]').forEach(radio => {
+        radio.addEventListener('change', recalculate);
+    });
+
+    if (applyVoucherBtn && voucherInput) {
+        applyVoucherBtn.addEventListener('click', async () => {
+            const code = voucherInput.value.trim().toUpperCase();
+            voucherInput.value = code;
+            if (!code) {
+                if (voucherMsg) { voucherMsg.className = 'voucher-msg-error'; voucherMsg.textContent = 'Vui lòng nhập mã ưu đãi.'; }
+                return;
+            }
+
+            let nights = 1;
+            if (checkInInput && checkOutInput && checkInInput.value && checkOutInput.value) {
+                const inD = new Date(checkInInput.value);
+                const outD = new Date(checkOutInput.value);
+                if (outD > inD) nights = Math.max(1, Math.ceil((outD - inD) / (1000 * 60 * 60 * 24)));
+            }
+            let subtotal = 0;
+            document.querySelectorAll('.group-room-row').forEach(row => {
+                const qty = parseInt(row.querySelector('.js-group-room-qty')?.value || '0', 10) || 0;
+                const price = parseFloat(row.dataset.price || '0') || 0;
+                subtotal += price * qty * nights;
+            });
+            if (subtotal <= 0) {
+                if (voucherMsg) { voucherMsg.className = 'voucher-msg-error'; voucherMsg.textContent = 'Vui lòng chọn phòng trước khi áp dụng mã.'; }
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('code', code);
+            formData.append('subtotal', String(subtotal));
+            const csrfInput = document.querySelector('#groupBookingForm input[name="_csrf"]');
+            if (csrfInput) formData.append('_csrf', csrfInput.value);
+
+            try {
+                applyVoucherBtn.disabled = true;
+                applyVoucherBtn.textContent = 'Đang kiểm tra...';
+                const res = await fetch(`${window.BASE_URL || ''}/api/check-promotion`, { method: 'POST', body: formData });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.message || 'Không thể kiểm tra mã ưu đãi.');
+
+                if (data.valid) {
+                    appliedDiscount = parseFloat(data.discount) || 0;
+                    if (voucherMsg) {
+                        voucherMsg.className = 'voucher-msg-success';
+                        voucherMsg.textContent = `Đã áp dụng mã, giảm ${formatCurrency(appliedDiscount)}`;
+                    }
+                } else {
+                    appliedDiscount = 0;
+                    if (voucherMsg) {
+                        voucherMsg.className = 'voucher-msg-error';
+                        voucherMsg.textContent = data.message || 'Mã ưu đãi không hợp lệ.';
+                    }
+                }
+                recalculate();
+            } catch (err) {
+                if (voucherMsg) { voucherMsg.className = 'voucher-msg-error'; voucherMsg.textContent = 'Lỗi kết nối. Vui lòng thử lại.'; }
+            } finally {
+                applyVoucherBtn.disabled = false;
+                applyVoucherBtn.textContent = 'Áp dụng';
+            }
+        });
+    }
+
+    updateScheduleText();
+    renderChildrenAges();
     recalculate();
 }
 

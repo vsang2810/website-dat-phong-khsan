@@ -1,14 +1,19 @@
 <div class="container" style="padding-top: 30px; padding-bottom: 70px;">
     <!-- PAGE HEADER -->
-    <div class="section-header" style="text-align: left; margin-bottom: 30px; max-width: 100%;">
-        <div class="breadcrumb">
-            <a href="<?= BASE_URL ?>/">Trang chủ</a> <span>/</span> <strong>Phòng &amp; Hạng phòng</strong>
+    <div class="section-header" style="text-align: left; margin-bottom: 30px; max-width: 100%; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 16px;">
+        <div>
+            <div class="breadcrumb">
+                <a href="<?= BASE_URL ?>/">Trang chủ</a> <span>/</span> <strong>Phòng &amp; Hạng phòng</strong>
+            </div>
+            <span class="section-eyebrow">Hạng phòng &amp; Suites</span>
+            <h1 style="font-size: 36px; margin: 0 0 10px;">Hạng phòng &amp; Suites</h1>
+            <p class="section-desc" style="margin: 0;">
+                Trải nghiệm không gian nghỉ ngơi yên bình với tầm nhìn bao quát toàn cảnh thành phố Hà Nội và các tiện ích công nghệ cao.
+            </p>
         </div>
-        <span class="section-eyebrow">Hạng phòng &amp; Suites</span>
-        <h1 style="font-size: 36px; margin: 0 0 10px;">Hạng phòng &amp; Suites</h1>
-        <p class="section-desc" style="margin: 0;">
-            Trải nghiệm không gian nghỉ ngơi yên bình với tầm nhìn bao quát toàn cảnh thành phố Hà Nội và các tiện ích công nghệ cao.
-        </p>
+        <a href="<?= BASE_URL ?>/booking/group?check_in=<?= urlencode($filters['check_in'] ?? '') ?>&amp;check_out=<?= urlencode($filters['check_out'] ?? '') ?>" class="btn btn-outline btn-sm">
+            Đi theo đoàn số lượng lớn? Đặt phòng đoàn →
+        </a>
     </div>
 
     <!-- FILTER BAR -->

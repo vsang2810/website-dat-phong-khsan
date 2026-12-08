@@ -1792,3 +1792,93 @@ textarea:focus-visible {
   }
 }
 
+/* ═══ Group Booking Page ═════════════════════════════════════════════════════ */
+.group-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.group-room-list {
+  display: grid;
+  gap: 14px;
+}
+.group-room-row {
+  display: grid;
+  grid-template-columns: 112px 1fr auto;
+  gap: 16px;
+  align-items: center;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  transition: border-color 180ms var(--ease-out), background-color 180ms var(--ease-out);
+}
+.group-room-row.is-highlighted {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+.group-room-thumb {
+  width: 112px;
+  height: 78px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+}
+.group-room-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.group-room-stepper .form-control {
+  width: 64px;
+  height: 38px;
+  padding: 4px 6px;
+  text-align: center;
+  font-weight: 600;
+}
+.group-qty-btn {
+  width: 34px;
+  height: 38px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--primary-soft);
+  color: var(--dark);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.group-qty-btn:hover:not(:disabled) {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+.group-qty-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.group-summary-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--border-light);
+  color: var(--dark);
+}
+@media (max-width: 640px) {
+  .group-form-grid {
+    grid-template-columns: 1fr;
+  }
+  .group-room-row {
+    grid-template-columns: 1fr;
+  }
+  .group-room-thumb {
+    width: 100%;
+    height: 150px;
+  }
+  .group-room-stepper {
+    justify-content: flex-end;
+  }
+}
+

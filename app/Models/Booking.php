@@ -146,10 +146,39 @@ final class Booking extends Model
 
     public function createCustomerBooking(array $data): array
     {
+        $roomTypeId = (int)($data['room_type_id'] ?? 0);
+        $roomQuantity = max(1, min(5, (int)($data['room_quantity'] ?? 1)));
+
+        return $this->createBookingWithRoomRequests($data, [
+            $roomTypeId => $roomQuantity,
+        ]);
+    }
+
+    public function createGroupBooking(array $data): array
+    {
+        $rawQuantities = $data['room_quantities'] ?? [];
+        $roomRequests = [];
+        if (is_array($rawQuantities)) {
+            foreach ($rawQuantities as $rtId => $qty) {
+                $id = (int)$rtId;
+                $count = (int)$qty;
+                if ($id > 0 && $count > 0) {
+                    $roomRequests[$id] = ($roomRequests[$id] ?? 0) + $count;
+                }
+            }
+        }
+
+        if (empty($roomRequests)) {
+            throw new RuntimeException('Vui lòng chọn ít nhất 1 phòng cho đơn đặt phòng đoàn.');
+        }
+
+        return $this->createBookingWithRoomRequests($data, $roomRequests);
+    }
+
+    private function createBookingWithRoomRequests(array $data, array $roomRequests): array
+    {
         $this->db->beginTransaction();
         try {
-            $roomTypeId = (int)$data['room_type_id'];
-            $roomQuantity = max(1, min(5, (int)($data['room_quantity'] ?? 1)));
             $ratePlan = ($data['rate_plan'] ?? 'flexible') === 'non_refundable' ? 'non_refundable' : 'flexible';
             $onlinePayMode = ($data['online_pay_mode'] ?? 'deposit') === 'full' ? 'full' : 'deposit';
             $checkIn = $data['check_in'];
@@ -164,6 +193,10 @@ final class Booking extends Model
             $specialRequest = trim($data['special_request'] ?? '');
             $paymentMethod = $data['payment_method'] === 'online' ? 'online' : 'pay_at_hotel';
             $userId = !empty($data['user_id']) ? (int)$data['user_id'] : null;
+
+            if ($totalGuests > 255) {
+                throw new RuntimeException('Tổng số khách trong một đơn trực tuyến tối đa 255 khách. Với đoàn lớn hơn, vui lòng liên hệ trực tiếp bộ phận Khách đoàn.');
+            }
 
             // If user is guest (not logged in), check if user exists by email, or create customer
             if ($userId === null) {
@@ -186,14 +219,6 @@ final class Booking extends Model
                 }
             }
 
-            // Fetch RoomType
-            $rtStmt = $this->db->prepare("SELECT * FROM room_types WHERE id = :id AND status = 'active' LIMIT 1");
-            $rtStmt->execute(['id' => $roomTypeId]);
-            $roomType = $rtStmt->fetch();
-            if (!$roomType) {
-                throw new RuntimeException('Loại phòng được chọn không khả dụng.');
-            }
-
             $checkInDate = DateTimeImmutable::createFromFormat('!Y-m-d', (string)$checkIn);
             $checkOutDate = DateTimeImmutable::createFromFormat('!Y-m-d', (string)$checkOut);
             $dateErrors = DateTimeImmutable::getLastErrors();
@@ -206,8 +231,86 @@ final class Booking extends Model
                 throw new RuntimeException('Ngày nhận và ngày trả phòng không hợp lệ. Ngày nhận không được ở quá khứ và ngày trả phải sau ngày nhận.');
             }
 
-            if ($totalGuests > ((int)$roomType['max_guests'] * $roomQuantity)) {
-                throw new RuntimeException('Số lượng khách vượt quá sức chứa tối đa (' . ((int)$roomType['max_guests'] * $roomQuantity) . ' khách cho ' . $roomQuantity . ' phòng).');
+            $diff = $checkInDate->diff($checkOutDate);
+            $numberOfNights = max(1, (int)$diff->days);
+
+            $rtStmt = $this->db->prepare("SELECT * FROM room_types WHERE id = :id AND status = 'active' LIMIT 1");
+            $blockStatuses = self::BOOKING_BLOCK_STATUSES;
+            $floorRangeSql = 'r.floor_number BETWEEN ' . Room::MIN_FLOOR . ' AND ' . Room::MAX_FLOOR;
+
+            $hotelId = null;
+            $totalRoomsRequested = 0;
+            $totalMaxCapacity = 0;
+            $roomSubtotal = 0.0;
+            $assignedItems = [];
+
+            foreach ($roomRequests as $reqRoomTypeId => $reqQty) {
+                $rtStmt->execute(['id' => (int)$reqRoomTypeId]);
+                $roomType = $rtStmt->fetch();
+                if (!$roomType) {
+                    throw new RuntimeException('Một trong các hạng phòng được chọn hiện không khả dụng.');
+                }
+
+                if ($hotelId === null) {
+                    $hotelId = (int)$roomType['hotel_id'];
+                }
+
+                $qty = (int)$reqQty;
+                $totalRoomsRequested += $qty;
+                $totalMaxCapacity += (int)$roomType['max_guests'] * $qty;
+
+                $findRoomSql = "SELECT r.* FROM rooms r
+                                WHERE r.room_type_id = :room_type_id
+                                  AND r.status = 'available'
+                                  AND {$floorRangeSql}
+                                  AND NOT EXISTS (
+                                      SELECT 1 FROM booking_rooms br
+                                      INNER JOIN bookings b ON b.id = br.booking_id
+                                      WHERE br.room_id = r.id
+                                        AND b.booking_status IN $blockStatuses
+                                        AND (b.check_in < :check_out AND b.check_out > :check_in)
+                                  )
+                                ORDER BY r.floor_number ASC, r.room_number ASC
+                                LIMIT $qty
+                                FOR UPDATE";
+                $findRoomStmt = $this->db->prepare($findRoomSql);
+                $findRoomStmt->execute([
+                    'room_type_id' => (int)$reqRoomTypeId,
+                    'check_in' => $checkIn,
+                    'check_out' => $checkOut,
+                ]);
+                $foundRooms = $findRoomStmt->fetchAll();
+
+                if (count($foundRooms) < $qty) {
+                    $availNow = count($foundRooms);
+                    throw new RuntimeException(
+                        $availNow > 0
+                            ? 'Rất tiếc! Hạng phòng ' . $roomType['name'] . ' chỉ còn ' . $availNow . ' phòng trống trong khoảng thời gian quý khách chọn (bạn đang chọn ' . $qty . ' phòng).'
+                            : 'Rất tiếc! Hạng phòng ' . $roomType['name'] . ' hiện đã hết phòng trống trong khoảng thời gian quý khách chọn.'
+                    );
+                }
+
+                $unitPrice = (float)$roomType['base_price'];
+                $singleSub = $unitPrice * $numberOfNights;
+                $roomSubtotal += $singleSub * $qty;
+
+                foreach ($foundRooms as $fr) {
+                    $assignedItems[] = [
+                        'room_id' => (int)$fr['id'],
+                        'room_number' => $fr['room_number'],
+                        'room_name' => $roomType['name'],
+                        'price' => $unitPrice,
+                        'subtotal' => $singleSub,
+                    ];
+                }
+            }
+
+            if ($hotelId === null || empty($assignedItems)) {
+                throw new RuntimeException('Không có phòng hợp lệ nào được chọn.');
+            }
+
+            if ($totalGuests > $totalMaxCapacity) {
+                throw new RuntimeException('Số lượng khách vượt quá sức chứa tối đa (' . $totalMaxCapacity . ' khách cho ' . $totalRoomsRequested . ' phòng đã chọn).');
             }
             if ($totalChildren > 0) {
                 $ages = array_values(array_filter(array_map('trim', explode(',', $childrenAges)), static fn(string $age): bool => $age !== ''));
@@ -219,68 +322,7 @@ final class Booking extends Model
                 $childrenAges = null;
             }
 
-            $hotelId = (int)$roomType['hotel_id'];
-
-            // Find an available physical room (only operating floors 33-64, preferring customer's chosen floor if provided)
-            $preferredFloor = isset($data['preferred_floor']) && $data['preferred_floor'] !== ''
-                ? (int)$data['preferred_floor']
-                : null;
-            if ($preferredFloor !== null && !Room::isValidOperatingFloor($preferredFloor)) {
-                throw new RuntimeException(
-                    'Tầng ưu tiên phải nằm trong khoảng từ tầng ' . Room::MIN_FLOOR . ' đến tầng ' . Room::MAX_FLOOR . '.'
-                );
-            }
-            $blockStatuses = self::BOOKING_BLOCK_STATUSES;
-            $floorRangeSql = 'r.floor_number BETWEEN ' . Room::MIN_FLOOR . ' AND ' . Room::MAX_FLOOR;
-            $orderBy = $preferredFloor !== null
-                ? 'ORDER BY CASE WHEN r.floor_number = :preferred_floor THEN 0 ELSE 1 END, r.floor_number ASC, r.room_number ASC'
-                : 'ORDER BY r.floor_number ASC, r.room_number ASC';
-            $findRoomSql = "SELECT r.* FROM rooms r
-                            WHERE r.room_type_id = :room_type_id
-                              AND r.status = 'available'
-                              AND {$floorRangeSql}
-                              AND NOT EXISTS (
-                                  SELECT 1 FROM booking_rooms br
-                                  INNER JOIN bookings b ON b.id = br.booking_id
-                                  WHERE br.room_id = r.id
-                                    AND b.booking_status IN $blockStatuses
-                                    AND (b.check_in < :check_out AND b.check_out > :check_in)
-                              )
-                            $orderBy
-                            LIMIT $roomQuantity
-                            FOR UPDATE";
-            $findRoomStmt = $this->db->prepare($findRoomSql);
-            $findParams = [
-                'room_type_id' => $roomTypeId,
-                'check_in' => $checkIn,
-                'check_out' => $checkOut,
-            ];
-            if ($preferredFloor !== null) {
-                $findParams['preferred_floor'] = $preferredFloor;
-            }
-            $findRoomStmt->execute($findParams);
-            $assignedRooms = $findRoomStmt->fetchAll();
-
-            if (count($assignedRooms) < $roomQuantity) {
-                $availNow = count($assignedRooms);
-                throw new RuntimeException(
-                    $availNow > 0
-                        ? 'Rất tiếc! Hạng phòng ' . $roomType['name'] . ' chỉ còn ' . $availNow . ' phòng trống trong khoảng thời gian quý khách chọn (bạn đang chọn ' . $roomQuantity . ' phòng).'
-                        : 'Rất tiếc! Hạng phòng ' . $roomType['name'] . ' hiện đã hết phòng trống trong khoảng thời gian quý khách chọn.'
-                );
-            }
-            $assignedRoom = $assignedRooms[0];
-
-            // Calculate nights
-            $inDate = $checkInDate;
-            $outDate = $checkOutDate;
-            $diff = $inDate->diff($outDate);
-            $numberOfNights = max(1, (int)$diff->days);
-
-            // Subtotal
-            $basePrice = (float)$roomType['base_price'];
-            $singleRoomSubtotal = $basePrice * $numberOfNights;
-            $roomSubtotal = $singleRoomSubtotal * $roomQuantity;
+            $assignedRoom = $assignedItems[0];
 
             // Additional services
             $serviceAmount = 0.0;
@@ -441,16 +483,16 @@ final class Booking extends Model
                     :price, 1, :guests, :subtotal
                 )"
             );
-            $guestsPerRoom = (int)ceil($totalGuests / $roomQuantity);
-            foreach ($assignedRooms as $ar) {
+            $guestsPerRoom = max(1, (int)ceil($totalGuests / $totalRoomsRequested));
+            foreach ($assignedItems as $ar) {
                 $insRoom->execute([
                     'booking_id' => $bookingId,
-                    'room_id' => (int)$ar['id'],
-                    'room_name' => $roomType['name'],
+                    'room_id' => $ar['room_id'],
+                    'room_name' => $ar['room_name'],
                     'room_number' => $ar['room_number'],
-                    'price' => $basePrice,
+                    'price' => $ar['price'],
                     'guests' => $guestsPerRoom,
-                    'subtotal' => $singleRoomSubtotal,
+                    'subtotal' => $ar['subtotal'],
                 ]);
             }
 

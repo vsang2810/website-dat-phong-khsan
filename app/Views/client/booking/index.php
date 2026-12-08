@@ -120,23 +120,6 @@
                                 <?php endfor; ?>
                             </select>
                         </div>
-                        <div class="form-group" style="grid-column: 1 / -1;">
-                            <label class="form-label" for="bookingFloor">Chọn tầng ưu tiên (Tầng <?= Room::MIN_FLOOR ?> – <?= Room::MAX_FLOOR ?>)</label>
-                            <?php
-                                $floorCountMap = [];
-                                foreach (($availableFloors ?? []) as $fl) {
-                                    $floorCountMap[(int)$fl['floor_number']] = (int)$fl['available_count'];
-                                }
-                            ?>
-                            <select name="preferred_floor" id="bookingFloor" class="form-select">
-                                <option value="">Bất kỳ tầng nào (Khách sạn sắp xếp phòng phù hợp nhất)</option>
-                                <?php for ($f = Room::MIN_FLOOR; $f <= Room::MAX_FLOOR; $f++): ?>
-                                    <option value="<?= $f ?>">
-                                        Tầng <?= $f ?><?= isset($floorCountMap[$f]) ? ' (Còn ' . $floorCountMap[$f] . ' phòng trống)' : '' ?>
-                                    </option>
-                                <?php endfor; ?>
-                            </select>
-                        </div>
                     </div>
                     <div id="bookingAvailabilityBox" data-room-type-id="<?= (int)$room['id'] ?>" style="margin-top: 14px; padding: 10px 14px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 500; border: 1px solid <?= $availableCount > 0 ? '#bbf7d0' : '#fecaca' ?>; background: <?= $availableCount > 0 ? 'var(--success-bg)' : 'var(--danger-bg)' ?>; color: <?= $availableCount > 0 ? 'var(--success)' : 'var(--danger)' ?>;">
                         <?= $availableCount > 0
@@ -147,6 +130,15 @@
                     <input type="hidden" name="total_guests" id="bookingGuests" value="<?= (int)$guests ?>">
                     <p style="font-size:12px;color:var(--text-muted);margin:10px 0 0; line-height: 1.5;">
                         <strong>Tiêu chuẩn khách sạn:</strong> Nhận phòng từ <strong>14:00</strong> và trả phòng trước <strong>12:00</strong> trưa hôm sau (tính 1 đêm). Từ 12 tuổi được tính là người lớn; tổng số người không vượt quá <?= (int)$room['max_guests'] ?> khách/phòng.
+                    </p>
+                    <p style="font-size:12px;color:var(--text-muted);margin:6px 0 0; line-height: 1.5;">
+                        Nếu quý khách đi theo đoàn vượt quá số lượng cho phép,
+                        <a
+                            id="groupBookMoreLink"
+                            href="<?= BASE_URL ?>/booking/group?room_type_id=<?= (int)$room['id'] ?>&amp;check_in=<?= urlencode($checkIn) ?>&amp;check_out=<?= urlencode($checkOut) ?>"
+                            data-room-type-id="<?= (int)$room['id'] ?>"
+                            style="color: var(--primary); font-weight: 600; text-decoration: underline;"
+                        >đặt thêm tại đây</a>.
                     </p>
                 </div>
 
