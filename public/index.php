@@ -21,7 +21,7 @@ if (PHP_SAPI === 'cli-server') {
     }
 }
 
-define('BASE_PATH', dirname(__DIR__));
+define('BASE_PATH', dirname(__DIR__) . '/private/hotel');
 $scriptDir = PHP_SAPI === 'cli-server'
     ? ''
     : str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
@@ -39,7 +39,7 @@ function asset_url(?string $path, string $default = 'assets/images/hotel-banner.
     }
 
     $cleanPath = ltrim($path, '/\\');
-    $fullPath = BASE_PATH . '/public/' . $cleanPath;
+    $fullPath = __DIR__ . '/' . $cleanPath;
 
     $version = '';
     if (is_file($fullPath)) {
