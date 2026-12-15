@@ -21,7 +21,16 @@ if (PHP_SAPI === 'cli-server') {
     }
 }
 
-define('BASE_PATH', dirname(__DIR__) . '/private/hotel');
+
+$hostingPath = dirname(__DIR__) . '/private/hotel';
+
+define(
+    'BASE_PATH',
+    is_dir($hostingPath . '/app')
+        ? $hostingPath
+        : dirname(__DIR__)
+);
+
 $scriptDir = PHP_SAPI === 'cli-server'
     ? ''
     : str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
