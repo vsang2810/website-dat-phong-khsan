@@ -34,6 +34,10 @@ define(
 $scriptDir = PHP_SAPI === 'cli-server'
     ? ''
     : str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
+$requestUriPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+if ($scriptDir !== '' && str_ends_with($scriptDir, '/public') && !str_starts_with($requestUriPath, $scriptDir . '/') && $requestUriPath !== $scriptDir) {
+    $scriptDir = substr($scriptDir, 0, -strlen('/public'));
+}
 define('BASE_URL', ($scriptDir === '/' || $scriptDir === '.') ? '' : rtrim($scriptDir, '/'));
 
 function asset_url(?string $path, string $default = 'assets/images/hotel-banner.png'): string

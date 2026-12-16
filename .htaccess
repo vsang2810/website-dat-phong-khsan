@@ -1,0 +1,19 @@
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Block direct access to sensitive internal directories and files
+    RewriteRule ^(app|config|database|routes|storage|scripts|\.git|\.agents)(/|$) - [F,L]
+    RewriteRule \.(sql|md|json|lock|log|env)$ - [F,L]
+
+    # Serve existing files inside public/ (assets, uploads, favicon.svg, etc.)
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteCond %{DOCUMENT_ROOT}/public/$1 -f
+    RewriteRule ^(.*)$ public/$1 [L]
+
+    # Route all other requests to public/index.php
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^(.*)$ public/index.php [QSA,L]
+</IfModule>
