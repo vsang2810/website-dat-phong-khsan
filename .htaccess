@@ -7,12 +7,15 @@ Options -Indexes
     RewriteRule ^(app|config|database|routes|storage|scripts|\.git|\.agents)(/|$) - [F,L]
     RewriteRule \.(sql|md|json|lock|log|env)$ - [F,L]
 
+    # Route root URL directly to public/index.php
+    RewriteRule ^$ public/index.php [QSA,L]
+
     # Serve existing files inside public/ (assets, uploads, favicon.svg, etc.)
     RewriteCond %{REQUEST_URI} !^/public/
     RewriteCond %{DOCUMENT_ROOT}/public/$1 -f
     RewriteRule ^(.*)$ public/$1 [L]
 
-    # Route all other requests to public/index.php
+    # Route all other non-file/non-directory requests to public/index.php
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteRule ^(.*)$ public/index.php [QSA,L]
